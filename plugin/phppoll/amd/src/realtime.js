@@ -150,11 +150,16 @@ export function init(pollURLParam, timeout) {
 /**
  * Subscribe to events
  *
+ * With several channels on one page, the lowest fromId is kept. A higher one would skip the events of
+ * the other channels that were stored between the two subscriptions.
+ *
  * @param {String} hash
- * @param {Number} fromId
+ * @param {Number} fromId the last event id when the channel was subscribed
  */
 export function subscribe(hash, fromId) {
-    params.fromid = fromId;
+    if (params.fromid === undefined || fromId < params.fromid) {
+        params.fromid = fromId;
+    }
     channels.push({hash});
     restartPoll();
 }
