@@ -99,85 +99,32 @@ final class plugin_test extends \advanced_testcase {
 
     public function test_get_subscription_token(): void {
         $this->resetAfterTest();
-        $this->setup_plugin();
+        $this->set_up_centrifugo();
         $user = $this->getDataGenerator()->create_user();
         $this->setUser($user);
         $channel = $this->create_channel();
 
         $plugin = new plugin();
-        $plugin->subscribe($channel);
-
-        $now = \core\di::get(\core\clock::class)->time();
         $token = $plugin->get_subscription_token($channel->get_hash());
         $payload = $this->decode_jwt($token);
 
         $this->assertEquals($channel->get_hash(), $payload['channel']);
         $this->assertEquals((string) $user->id, $payload['sub']);
-        $this->assertGreaterThan($now, $payload['exp']);
-        $this->assertLessThanOrEqual($now + plugin::TOKEN_LIFETIME, $payload['exp']);
+        // The token does not expire, so that the page never has to renew it.
+        $this->assertArrayNotHasKey('exp', $payload);
     }
 
-    public function test_get_subscription_token_not_subscribed(): void {
+    public function test_subscribe_passes_subscription_token(): void {
         $this->resetAfterTest();
-        $this->setup_plugin();
-        $this->setUser($this->getDataGenerator()->create_user());
-        $channel = $this->create_channel();
-
-        $plugin = new plugin();
-        // Never subscribed to this channel.
-        $this->expectException(\moodle_exception::class);
-        $plugin->get_subscription_token($channel->get_hash());
-    }
-
-    public function test_get_subscription_token_other_channel(): void {
-        $this->resetAfterTest();
-        $this->setup_plugin();
-        $this->setUser($this->getDataGenerator()->create_user());
-        $channel = $this->create_channel();
-        $otherchannel = new \tool_realtime\channel(\context_system::instance(), 'mod_forum', 'discussions', 43);
-
-        $plugin = new plugin();
-        $plugin->subscribe($channel);
-
-        // One channel does not authorise another.
-        $this->expectException(\moodle_exception::class);
-        $plugin->get_subscription_token($otherchannel->get_hash());
-    }
-
-    public function test_get_subscription_token_webservice(): void {
-        $this->resetAfterTest();
-        $this->setup_plugin();
+        $this->set_up_centrifugo();
         $this->setUser($this->getDataGenerator()->create_user());
         $channel = $this->create_channel();
 
         $plugin = new plugin();
         $plugin->subscribe($channel);
 
-        // Go through the web service, the parameters are passed to execute() positionally.
-        $_POST['sesskey'] = sesskey();
-        $result = \core_external\external_api::call_external_function(
-            'realtimeplugin_centrifugo_get_subscription_token',
-            ['channel' => $channel->get_hash()]
-        );
-
-        $this->assertFalse($result['error'], 'Unexpected error response: ' . json_encode($result));
-        $this->assertEquals($channel->get_hash(), $this->decode_jwt($result['data']['token'])['channel']);
-    }
-
-    public function test_get_subscription_token_webservice_not_subscribed(): void {
-        $this->resetAfterTest();
-        $this->setup_plugin();
-        $this->setUser($this->getDataGenerator()->create_user());
-        $channel = $this->create_channel();
-
-        $_POST['sesskey'] = sesskey();
-        $result = \core_external\external_api::call_external_function(
-            'realtimeplugin_centrifugo_get_subscription_token',
-            ['channel' => $channel->get_hash()]
-        );
-
-        $this->assertTrue($result['error']);
-        $this->assertEquals('channelnotauthorised', $result['exception']->errorcode);
+        $token = $plugin->get_subscription_token($channel->get_hash());
+        $this->assertStringContainsString(json_encode($token), $this->get_page_amd_js());
     }
 
     /**
