@@ -171,6 +171,52 @@ final class plugin_test extends \advanced_testcase {
         $this->assertEquals(2, $plugin->requests);
     }
 
+    public function test_notify_fails_fast_only_when_server_is_unavailable(): void {
+        $this->resetAfterTest();
+        $this->set_up_centrifugo();
+        $clock = $this->mock_clock_with_frozen();
+        require_once(__DIR__ . '/../vendor/centrifugal/phpcent/src/Client.php');
+
+        // HTTP status of the failed request => number of requests that two calls of notify() make.
+        $cases = [
+            0 => 1, // The server did not answer.
+            503 => 1, // A proxy answered that the server is unavailable.
+            400 => 2, // The server rejected this request.
+            401 => 2,
+        ];
+        foreach ($cases as $status => $expectedrequests) {
+            $clock->bump(plugin::FAIL_FAST_PERIOD + 1);
+            // A plugin whose client fails every request with the given status, as phpcent reports it.
+            $plugin = new class extends plugin {
+                /** @var int */
+                public int $requests = 0;
+                /** @var int */
+                public int $status = 0;
+
+                #[\Override]
+                protected function get_client(): \phpcent\Client {
+                    $this->requests++;
+                    $client = new class ('http://localhost') extends \phpcent\Client {
+                        /** @var int */
+                        public int $status = 0;
+
+                        #[\Override]
+                        public function publish($channel, $data, $skiphistory = false) {
+                            throw new \Exception('Response code: ' . $this->status . PHP_EOL . 'cURL error: ' . PHP_EOL);
+                        }
+                    };
+                    $client->status = $this->status;
+                    return $client;
+                }
+            };
+            $plugin->status = $status;
+
+            $this->assertNotNull($this->notify_and_catch($plugin));
+            $this->assertNotNull($this->notify_and_catch($plugin));
+            $this->assertEquals($expectedrequests, $plugin->requests, "HTTP status $status");
+        }
+    }
+
     public function test_subscribe(): void {
         $this->resetAfterTest();
         $this->set_up_centrifugo();

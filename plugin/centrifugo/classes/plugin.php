@@ -127,7 +127,8 @@ class plugin extends plugin_base {
      * Notifies all subscribers about an event
      *
      * While the Centrifugo server is down, each request waits for the timeouts, and so does the request of the
-     * user that sends the event. After a failure, notify() therefore fails at once for FAIL_FAST_PERIOD seconds.
+     * user that sends the event. After the server was unavailable, notify() therefore fails at once for
+     * FAIL_FAST_PERIOD seconds.
      *
      * @param channel $channel
      * @param array|null $payload
@@ -148,9 +149,29 @@ class plugin extends plugin_base {
         try {
             $client->publish($channelname, ['payload' => $payload ?? []]);
         } catch (\Exception $e) {
-            $cache->set('failedat', $now);
+            if (self::is_server_unavailable($e)) {
+                $cache->set('failedat', $now);
+            }
             throw $e;
         }
+    }
+
+    /**
+     * Whether the request failed because the Centrifugo server is unavailable
+     *
+     * True when the server did not answer, for example the connection was refused or timed out, or when it
+     * answered with a server error, for example a proxy in front of a Centrifugo server that is down. A request
+     * that the server rejected, for example because of its payload, does not stop the other events.
+     *
+     * @param \Exception $e exception of the phpcent client, which reports the HTTP status only in its message
+     * @return bool
+     */
+    protected static function is_server_unavailable(\Exception $e): bool {
+        if (!preg_match('/^Response code: (\d*)/', $e->getMessage(), $matches)) {
+            return false;
+        }
+        $status = (int)$matches[1];
+        return $status === 0 || $status >= 500;
     }
 
     #[\Override]
