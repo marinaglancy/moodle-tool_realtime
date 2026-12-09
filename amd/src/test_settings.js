@@ -25,7 +25,7 @@ import Ajax from 'core/ajax';
 import Config from 'core/config';
 import * as PubSub from 'core/pubsub';
 import RealTimeEvents from 'tool_realtime/events';
-import {sendToServer} from 'tool_realtime/api';
+import {sendToServer, pause, resume} from 'tool_realtime/api';
 
 /** @type {number} Seconds without events before showing timeout warning */
 const RECEIVE_TIMEOUT_SEC = 90;
@@ -633,6 +633,21 @@ const handlePushReset = () => {
 };
 
 /**
+ * Handle the pause and resume buttons
+ *
+ * @param {Boolean} pausing
+ */
+const handlePause = (pausing) => {
+    if (pausing) {
+        pause();
+    } else {
+        resume();
+    }
+    getRoot().querySelector(SELECTORS.action('pause')).classList.toggle('d-none', pausing);
+    getRoot().querySelector(SELECTORS.action('resume')).classList.toggle('d-none', !pausing);
+};
+
+/**
  * Show that events may have been missed
  */
 const showResync = () => {
@@ -669,6 +684,8 @@ export const init = () => {
         'push-burst': handlePushBurst,
         'push-reset': handlePushReset,
         'recalibrate': calibrateClockOffset,
+        'pause': () => handlePause(true),
+        'resume': () => handlePause(false),
     };
 
     root.addEventListener('click', (e) => {

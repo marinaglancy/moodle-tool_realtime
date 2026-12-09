@@ -24,6 +24,7 @@
 import Config from 'core/config';
 
 let delegatedplugin = null;
+let paused = false;
 
 /**
  * Can be used by any plugins to send data to server using the realtime API
@@ -50,12 +51,38 @@ export function sendToServer(component, payload, noFallback = false) {
 /**
  * Used by realtime plugins to set the currently active implementation.
  *
- * The plugin must contain a method sendToServer(component, payload) that returns a Promise
+ * Each method of the plugin is optional:
+ * - sendToServer(component, payload) that returns a Promise, otherwise the data is sent by AJAX;
+ * - pause() and resume(), otherwise pausing does nothing.
  *
  * @param {Object} plugin
  */
 export function setImplementation(plugin) {
     delegatedplugin = plugin;
+    if (paused) {
+        delegatedplugin.pause?.();
+    }
+}
+
+/**
+ * Stop receiving events, for example while the tab of the page is hidden
+ *
+ * This pauses the whole page, also for the other plugins that receive events on it. A realtime plugin
+ * whose connection costs little while idle, such as a websocket, may keep delivering events. After resume(),
+ * the page receives the events that were sent during the pause, or the RESYNC event when they may have
+ * been missed.
+ */
+export function pause() {
+    paused = true;
+    delegatedplugin?.pause?.();
+}
+
+/**
+ * Receive events again after pause()
+ */
+export function resume() {
+    paused = false;
+    delegatedplugin?.resume?.();
 }
 
 /**

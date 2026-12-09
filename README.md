@@ -90,6 +90,22 @@ PubSub.subscribe(RealTimeEvents.RESYNC, () => {
 If your events carry state, or tell the page that the state changed, listen to `RESYNC`. Without it,
 a page that stays open for a long time can miss changes without knowing.
 
+A page that stays open for a long time can pause receiving events while its tab is hidden. With PHP
+polling, a page that waits for events holds a web worker on the server. Pausing applies to the whole
+page, also to other plugins on it. The events sent during the pause arrive after `resume()`, or the page
+gets `RESYNC` when they may have been missed.
+```javascript
+import * as RealTimeApi from 'tool_realtime/api';
+
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+        RealTimeApi.pause();
+    } else {
+        RealTimeApi.resume();
+    }
+});
+```
+
 ### Notify subscribers from server (server sends to client) ###
 
 Notifications can be sent from any PHP process — any user's session, or a cron

@@ -22,6 +22,7 @@
 
 import * as PubSub from 'core/pubsub';
 import * as RealTimeEvents from 'tool_realtime/events';
+import {setImplementation} from 'tool_realtime/api';
 
 /** @var {Number} The longest wait before polling again after errors, in milliseconds */
 const MAX_RETRY_DELAY = 30000;
@@ -47,6 +48,18 @@ var retryDelay = 0;
 var lastSuccess = Date.now();
 /** @var {Number} When the current request was sent */
 var requestStart = null;
+/** @var {Boolean} Paused by tool_realtime/api */
+var paused = false;
+/** @var {Boolean} The connection was lost and polling stopped for good */
+var stopped = false;
+
+/**
+ * Stop polling for good and tell the page
+ */
+function connectionLost() {
+    stopped = true;
+    PubSub.publish(RealTimeEvents.CONNECTION_LOST);
+}
 
 /**
  * Make sure we don't send requests too often
@@ -60,7 +73,7 @@ function checkRequestCounter() {
     requestscounter = requestscounter.slice(-10);
     // If there were 10 requests in less than 5 seconds, it must be an error. Stop polling.
     if (requestscounter.length >= 10 && curTime - requestscounter[0] < 5000) {
-        PubSub.publish(RealTimeEvents.CONNECTION_LOST);
+        connectionLost();
         return false;
     }
     return true;
@@ -72,7 +85,7 @@ function checkRequestCounter() {
  * @param {Number} delay in milliseconds, the check interval by default
  */
 function schedulePoll(delay = params.timeout) {
-    if (pollTimer === null) {
+    if (pollTimer === null && !paused && !stopped) {
         pollTimer = setTimeout(poll, delay);
     }
 }
@@ -106,7 +119,7 @@ function onLoad() {
     }
     if (!json.success || json.success !== 1) {
         // Poll.php returned an error or an exception. Stop trying to poll.
-        PubSub.publish(RealTimeEvents.CONNECTION_LOST);
+        connectionLost();
         return;
     }
     retryDelay = 0;
@@ -127,9 +140,9 @@ function onLoad() {
 }
 
 /**
- * Abort any in-flight request and pending timer, then schedule a fresh poll
+ * Abort any in-flight request and pending timer
  */
-function restartPoll() {
+function stopRequest() {
     if (pollTimer !== null) {
         clearTimeout(pollTimer);
         pollTimer = null;
@@ -138,7 +151,39 @@ function restartPoll() {
     if (ajax.readyState !== 0 && ajax.readyState !== 4) {
         ajax.abort();
     }
+}
+
+/**
+ * Abort any in-flight request and pending timer, then schedule a fresh poll
+ */
+function restartPoll() {
+    stopRequest();
     schedulePoll();
+}
+
+/**
+ * Stop polling until resume(), called through tool_realtime/api
+ *
+ * A request that waits for events holds a web worker on the server for as long as it lasts.
+ */
+function pause() {
+    paused = true;
+    stopRequest();
+}
+
+/**
+ * Poll again after pause(), called through tool_realtime/api
+ *
+ * When the pause was longer than the time that events are kept, the next poll that succeeds publishes RESYNC.
+ */
+function resume() {
+    if (!paused) {
+        return;
+    }
+    paused = false;
+    // Poll at once, but not sooner than the check interval after the last request, so that switching
+    // tabs quickly does not trip the guard of checkRequestCounter().
+    schedulePoll(requestStart === null ? 0 : Math.max(0, requestStart + params.timeout - Date.now()));
 }
 
 /**
@@ -193,6 +238,7 @@ export function init(pollURLParam, timeout, maxDuration, eventsLifetime) {
         lastSuccess = Date.now();
     }
     pollURL = pollURLParam;
+    setImplementation({pause, resume});
 }
 
 /**

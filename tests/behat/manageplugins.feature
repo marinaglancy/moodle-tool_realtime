@@ -49,6 +49,17 @@ Feature: Management of real time backend plugins
       | Events received  | 3 / 3    |
       | Errors           | 0        |
 
+  Scenario: Receive an event that was sent while the page was paused
+    Given I log in as "admin"
+    And I navigate to "Plugins > Admin tools > Real time events" in site administration
+    And I click on "Test settings" "link" in the "#realtimeplugins" "css_element"
+    And I click on "Pause" "button"
+    When I click on "Receive single event" "button"
+    And I wait "2" seconds
+    Then I should see "Sending..." in the "[data-stat='receive-status']" "css_element"
+    And I click on "Resume" "button"
+    And I should see "Complete" in the "[data-stat='receive-status']" "css_element"
+
   Scenario: Send a single event to the server
     Given I log in as "admin"
     And I navigate to "Plugins > Admin tools > Real time events" in site administration
