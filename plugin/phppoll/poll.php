@@ -26,8 +26,7 @@ define('AJAX_SCRIPT', true);
 define('READ_ONLY_SESSION', true);
 define('NO_SESSION_UPDATE', true);
 
-// @codingStandardsIgnoreLine This script does not require login.
-require_once(__DIR__ . '/../../../../../config.php');
+require_once(__DIR__ . '/../../../../../config.php'); // phpcs:ignore moodle.Files.RequireLogin.Missing
 
 // We do not want to call require_login() here because we don't want to update 'lastaccess' and keep session alive.
 
