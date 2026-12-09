@@ -23,12 +23,19 @@
 import * as PubSub from 'core/pubsub';
 import * as RealTimeEvents from 'tool_realtime/events';
 
+/** @var {Number} The longest wait before polling again after errors, in milliseconds */
+const MAX_RETRY_DELAY = 30000;
+/** @var {Number} How much longer than the longest poll a request may take, in milliseconds */
+const REQUEST_TIMEOUT_MARGIN = 10000;
+
 var params;
 var channels = [];
 var requestscounter = [];
 var pollURL;
 var ajax = new XMLHttpRequest();
 var pollTimer = null;
+/** @var {Number} The wait before polling again after errors, 0 when the last poll succeeded */
+var retryDelay = 0;
 
 /**
  * Make sure we don't send requests too often
@@ -50,11 +57,57 @@ function checkRequestCounter() {
 
 /**
  * Schedule the next poll if one is not already scheduled or in-flight
+ *
+ * @param {Number} delay in milliseconds, the check interval by default
  */
-function schedulePoll() {
+function schedulePoll(delay = params.timeout) {
     if (pollTimer === null) {
-        pollTimer = setTimeout(poll, params.timeout);
+        pollTimer = setTimeout(poll, delay);
     }
+}
+
+/**
+ * The request failed on the network, timed out, or the server did not answer with JSON: poll again later
+ *
+ * The wait doubles after each error, from the check interval up to MAX_RETRY_DELAY. Polling again at the
+ * check interval could trip the guard of checkRequestCounter() on a site with a short check interval.
+ */
+function onError() {
+    retryDelay = retryDelay ? Math.min(retryDelay * 2, MAX_RETRY_DELAY) : params.timeout;
+    schedulePoll(retryDelay);
+}
+
+/**
+ * The server answered
+ */
+function onLoad() {
+    let json = null;
+    if (this.status === 200) {
+        try {
+            json = JSON.parse(this.responseText);
+        } catch {
+            json = null;
+        }
+    }
+    if (!json) {
+        onError();
+        return;
+    }
+    if (!json.success || json.success !== 1) {
+        // Poll.php returned an error or an exception. Stop trying to poll.
+        PubSub.publish(RealTimeEvents.CONNECTION_LOST);
+        return;
+    }
+    retryDelay = 0;
+
+    // Process results - trigger all necessary Javascript/jQuery events.
+    var events = json.events;
+    for (var i in events) {
+        PubSub.publish(RealTimeEvents.EVENT, events[i]);
+        // Remember the last id.
+        params.fromid = events[i].id;
+    }
+    schedulePoll();
 }
 
 /**
@@ -86,39 +139,11 @@ function poll() {
         return;
     }
 
-    ajax.onreadystatechange = function() {
-        if (this.readyState !== 4) {
-            return;
-        }
-        // Status 0 means the request was aborted - don't reschedule, the caller handles it.
-        if (this.status === 0) {
-            return;
-        }
-        if (this.status === 200) {
-            let json;
-            try {
-                json = JSON.parse(this.responseText);
-            } catch {
-                schedulePoll();
-                return;
-            }
-            if (!json.success || json.success !== 1) {
-                // Poll.php returned an error or an exception. Stop trying to poll.
-                PubSub.publish(RealTimeEvents.CONNECTION_LOST);
-                return;
-            }
-
-            // Process results - trigger all necessary Javascript/jQuery events.
-            var events = json.events;
-            for (var i in events) {
-                PubSub.publish(RealTimeEvents.EVENT, events[i]);
-                // Remember the last id.
-                params.fromid = events[i].id;
-            }
-        }
-        // Schedule next poll for both successful and failed (non-abort) responses.
-        schedulePoll();
-    };
+    ajax.onload = onLoad;
+    ajax.onerror = onError;
+    ajax.ontimeout = onError;
+    // An aborted request is not polled again: the code that aborts it schedules the next poll.
+    ajax.onabort = null;
 
     let query = 'fromid=' + encodeURIComponent(params.fromid);
     for (let i = 0; i < channels.length; i++) {
@@ -126,6 +151,7 @@ function poll() {
     }
 
     ajax.open('POST', pollURL, true);
+    ajax.timeout = params.maxduration + params.timeout + REQUEST_TIMEOUT_MARGIN;
     ajax.setRequestHeader("Content-type", "application/x-www-form-urlencoded");
     ajax.send(query);
 }
@@ -134,14 +160,16 @@ function poll() {
  * Initialise plugin
  *
  * @param {String} pollURLParam
- * @param {Number} timeout
+ * @param {Number} timeout the check interval, in milliseconds
+ * @param {Number} maxDuration the longest time that poll.php waits for events, in milliseconds
  */
-export function init(pollURLParam, timeout) {
+export function init(pollURLParam, timeout, maxDuration) {
     if (params) {
         // Log console dev error.
     } else {
         params = {
             timeout: timeout,
+            maxduration: maxDuration,
         };
     }
     pollURL = pollURLParam;

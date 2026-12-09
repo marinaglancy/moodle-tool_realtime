@@ -82,7 +82,7 @@ class plugin extends plugin_base {
         $PAGE->requires->js_call_amd(
             'realtimeplugin_phppoll/realtime',
             'init',
-            [$url->out(false), $this->get_delay_between_checks()]
+            [$url->out(false), $this->get_delay_between_checks(), (int)round($this->get_request_timeout() * 1000)]
         );
     }
 
