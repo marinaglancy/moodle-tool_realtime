@@ -29,10 +29,12 @@ defined('MOODLE_INTERNAL') || die();
 
 $string['apikey'] = 'HTTP API key';
 $string['apikey_desc'] = 'API key for authenticating server-to-Centrifugo requests (publishing events). Corresponds to `api_key` in Centrifugo server configuration. Railway template variable: `CENTRIFUGO_HTTP_API_KEY`.';
+$string['cachedef_serverstatus'] = 'Time of the last failed request to the Centrifugo server';
 $string['configintro'] = 'This plugin enables real-time communication via WebSockets using <a href="https://centrifugal.dev/" target="_blank">Centrifugo</a>, an open-source scalable real-time messaging server.
 
 The easiest way to set up your own Centrifugo hosting is to use the <a href="{$a->railwayurl}" target="_blank">Railway template</a>. All secrets will be randomly generated. After deploying, copy the deployed URL and other variables into the settings below.<br><br>
 Step-by-step deployment instructions are available at <a href="https://lmscloud.io/plugins/tool_realtime/" target="_blank">lmscloud.io/plugins/tool_realtime</a>.';
+$string['errorrecentfailure'] = 'A request to the Centrifugo server failed less than {$a} seconds ago. The event was not sent.';
 $string['host'] = 'Host';
 $string['host_desc'] = "Host and port of Centrifugo, example: `abcdef.com:8000`
 

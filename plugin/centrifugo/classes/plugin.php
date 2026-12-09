@@ -33,6 +33,8 @@ class plugin extends plugin_base {
     const API_CONNECT_TIMEOUT = 3;
     /** @var int Timeout for the whole request to the Centrifugo server API, in seconds */
     const API_TIMEOUT = 5;
+    /** @var int How long notify() fails at once after a request to the Centrifugo server failed, in seconds */
+    const FAIL_FAST_PERIOD = 30;
 
     #[\Override]
     public function is_set_up(): bool {
@@ -121,12 +123,34 @@ class plugin extends plugin_base {
         );
     }
 
+    /**
+     * Notifies all subscribers about an event
+     *
+     * While the Centrifugo server is down, each request waits for the timeouts, and so does the request of the
+     * user that sends the event. After a failure, notify() therefore fails at once for FAIL_FAST_PERIOD seconds.
+     *
+     * @param channel $channel
+     * @param array|null $payload
+     * @throws \Exception if the event could not be sent
+     */
     #[\Override]
     public function notify(channel $channel, ?array $payload = null): void {
+        $cache = \cache::make('realtimeplugin_centrifugo', 'serverstatus');
+        $now = \core\di::get(\core\clock::class)->time();
+        $failedat = $cache->get('failedat');
+        if ($failedat && $now - $failedat < self::FAIL_FAST_PERIOD) {
+            throw new \moodle_exception('errorrecentfailure', 'realtimeplugin_centrifugo', '', self::FAIL_FAST_PERIOD);
+        }
+
         $channelname = $channel->get_hash();
         $client = $this->get_client();
         $client->setApiKey($this->get_api_key());
-        $client->publish($channelname, ['payload' => $payload ?? []]);
+        try {
+            $client->publish($channelname, ['payload' => $payload ?? []]);
+        } catch (\Exception $e) {
+            $cache->set('failedat', $now);
+            throw $e;
+        }
     }
 
     #[\Override]

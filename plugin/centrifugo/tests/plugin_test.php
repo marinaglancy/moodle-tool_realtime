@@ -120,6 +120,57 @@ final class plugin_test extends \advanced_testcase {
         (new plugin())->notify($channel, ['a' => 'b']);
     }
 
+    /**
+     * Call notify() and return the exception that it threw
+     *
+     * @param plugin $plugin
+     * @return \Throwable|null
+     */
+    protected function notify_and_catch(plugin $plugin): ?\Throwable {
+        $channel = new \tool_realtime\channel(\context_system::instance(), 'testcomponent', 'testarea');
+        try {
+            $plugin->notify($channel, ['a' => 'b']);
+        } catch (\Exception $e) {
+            return $e;
+        }
+        return null;
+    }
+
+    public function test_notify_fails_fast_after_failure(): void {
+        $this->resetAfterTest();
+        $this->set_up_centrifugo();
+        // Nothing listens on this port, the connection is refused.
+        set_config('host', '127.0.0.1:1', 'realtimeplugin_centrifugo');
+        $clock = $this->mock_clock_with_frozen();
+        // A plugin that counts the requests to the Centrifugo server.
+        $plugin = new class extends plugin {
+            /** @var int */
+            public int $requests = 0;
+
+            #[\Override]
+            protected function get_client(): \phpcent\Client {
+                $this->requests++;
+                return parent::get_client();
+            }
+        };
+
+        // The first notify() calls the server and fails.
+        $this->assertNotNull($this->notify_and_catch($plugin));
+        $this->assertEquals(1, $plugin->requests);
+
+        // For the next 30 seconds, notify() fails without calling the server.
+        $clock->bump(29);
+        $e = $this->notify_and_catch($plugin);
+        $this->assertInstanceOf(\moodle_exception::class, $e);
+        $this->assertEquals('errorrecentfailure', $e->errorcode);
+        $this->assertEquals(1, $plugin->requests);
+
+        // Then it calls the server again.
+        $clock->bump(2);
+        $this->assertNotNull($this->notify_and_catch($plugin));
+        $this->assertEquals(2, $plugin->requests);
+    }
+
     public function test_subscribe(): void {
         $this->resetAfterTest();
         $this->set_up_centrifugo();

@@ -25,5 +25,5 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component    = 'realtimeplugin_centrifugo';
-$plugin->version      = 2026030600;
+$plugin->version      = 2026120900;
 $plugin->requires     = 2024100700;
