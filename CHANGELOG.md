@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - PHP polling no longer stops receiving events after a network error, such as dropped wifi or a laptop that slept.
 - PHP polling no longer occasionally misses an event on pages that listen to several real-time channels.
 - While the Centrifugo server is unavailable, sending an event no longer waits for it every time.
+- Privacy information for the PHP polling backend now declares the events that it keeps in the database
+  for a few minutes.
 
 ## [2.1.2] - 2026-10-02
 
