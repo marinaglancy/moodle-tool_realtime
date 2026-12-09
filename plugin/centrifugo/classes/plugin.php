@@ -122,7 +122,7 @@ class plugin extends plugin_base {
         $PAGE->requires->js_call_amd(
             'realtimeplugin_centrifugo/realtime',
             'init',
-            [['host' => $host, 'token' => $token]]
+            [['host' => $host, 'token' => $token, 'tokenlifetime' => self::TOKEN_LIFETIME]]
         );
     }
 
@@ -179,12 +179,19 @@ class plugin extends plugin_base {
 
     #[\Override]
     public function subscribe(channel $channel): void {
-        global $PAGE;
+        global $PAGE, $SESSION;
         if (!$this->can_subscribe()) {
             return;
         }
         $this->init();
         $channelhash = $channel->get_hash();
+
+        // Remember the channel in the session, so that the page can renew its subscription token.
+        if (!isset($SESSION->realtimecentrifugochannels)) {
+            $SESSION->realtimecentrifugochannels = [];
+        }
+        $SESSION->realtimecentrifugochannels[$channelhash] = true;
+
         $PAGE->requires->js_call_amd(
             'realtimeplugin_centrifugo/realtime',
             'subscribe',
@@ -193,15 +200,25 @@ class plugin extends plugin_base {
     }
 
     /**
-     * Generate a subscription JWT token for the current user and the given channel
+     * Whether a page subscribed the current user to the channel in this session
+     *
+     * @param string $channelhash
+     * @return bool
+     */
+    public function is_subscribed(string $channelhash): bool {
+        global $SESSION;
+        return isset($SESSION->realtimecentrifugochannels[$channelhash]);
+    }
+
+    /**
+     * Generate a subscription JWT token for the current user and the given channel, valid for TOKEN_LIFETIME
      *
      * With a subscription token, the Centrifugo server lets the user subscribe to the channel even when its
      * configuration does not allow clients to subscribe by themselves, which is its default.
      *
-     * The token does not expire. Centrifugo accepts it only from a connection of the same user, and the
-     * connection token expires after TOKEN_LIFETIME and is renewed only while the user is logged in.
-     * A token that expired would have to be renewed by a request from the page, and a failed renewal would
-     * end the subscription for good, without telling the page.
+     * Before the token expires, the page gets a new one from get_token::execute(), in the same request as the
+     * connection token. It is given only for the channels in the current session. So the user stops receiving
+     * the events of a channel at the latest TOKEN_LIFETIME after the session ended.
      *
      * @param string $channelhash
      * @return string
@@ -210,7 +227,8 @@ class plugin extends plugin_base {
         global $USER;
         return $this->get_client()->setSecret($this->get_token_secret())->generateSubscriptionToken(
             $USER->id,
-            $channelhash
+            $channelhash,
+            \core\di::get(\core\clock::class)->time() + self::TOKEN_LIFETIME
         );
     }
 

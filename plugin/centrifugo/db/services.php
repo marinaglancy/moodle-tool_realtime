@@ -31,9 +31,10 @@ $functions = [
 
     'realtimeplugin_centrifugo_get_token' => [
         'classname' => realtimeplugin_centrifugo\external\get_token::class,
-        'description' => 'Get token',
+        'description' => 'Renew the connection token and the subscription tokens of the page',
         'type' => 'read',
         'ajax' => true,
+        'readonlysession' => true,
     ],
 ];
 

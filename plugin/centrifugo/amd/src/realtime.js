@@ -24,11 +24,26 @@
 import * as PubSub from 'core/pubsub';
 import * as RealTimeEvents from 'tool_realtime/events';
 import * as Ajax from 'core/ajax';
-import {Centrifuge, UnauthorizedError} from './centrifuge-lazy';
+import {Centrifuge, UnauthorizedError, unsubscribedCodes} from './centrifuge-lazy';
 
 let params;
 let centrifuge;
 let wasConnected = false;
+let connectionLost = false;
+/** @var {Set<String>} channels the hashes of the channels that the page receives events from */
+const channels = new Set();
+/** @var {Object|null} renewal the last request that renewed the tokens: when it started and its promise */
+let renewal = null;
+
+/**
+ * Tell the page once that it does not receive events any more
+ */
+const reportConnectionLost = () => {
+    if (!connectionLost) {
+        connectionLost = true;
+        PubSub.publish(RealTimeEvents.CONNECTION_LOST);
+    }
+};
 
 /**
  * Initialise plugin
@@ -38,9 +53,7 @@ let wasConnected = false;
 export function init(initParams) {
     params = initParams;
     centrifuge = new Centrifuge(params.host, {token: params.token, getToken: getToken});
-    centrifuge.on('disconnected', function() {
-        PubSub.publish(RealTimeEvents.CONNECTION_LOST);
-    });
+    centrifuge.on('disconnected', reportConnectionLost);
     // When a socket drops, Centrifuge reconnects by itself. The subscriptions have no recovery, so the
     // publications that were sent in between are not delivered. The subscribe commands are already sent
     // when 'connected' is emitted, so the page may load its state at once.
@@ -52,20 +65,70 @@ export function init(initParams) {
     });
 }
 
-const getToken = async() => {
-    try {
-        const response = await Ajax.call([{
+/**
+ * Get new tokens for the connection and for all channels of the page
+ *
+ * All tokens of the page expire at the same time, so Centrifuge asks for them together, and one request
+ * renews them all: the tokens of a request are used until half of their lifetime has passed. The request
+ * does not extend the session. When the server refuses, for example because the session ended, the tokens
+ * are not renewed. Other errors, for example a dropped network connection, are retried later.
+ *
+ * @returns {Promise<Object>} the connection token and the tokens of the channels
+ */
+const renewTokens = async() => {
+    if (!renewal || Date.now() - renewal.time > params.tokenlifetime * 1000 / 2) {
+        const promise = Promise.resolve(Ajax.call([{
             methodname: 'realtimeplugin_centrifugo_get_token',
-            args: {},
-        }])[0];
-        params.token = response?.token;
-    } catch (error) {
-        params.token = null;
+            args: {channels: [...channels]},
+        }], true, true, true)[0]);
+        renewal = {time: Date.now(), promise};
+        // The next attempt after a failed request sends a new one.
+        promise.catch(() => {
+            if (renewal?.promise === promise) {
+                renewal = null;
+            }
+        });
     }
-    if (!params.token) {
+    try {
+        return await renewal.promise;
+    } catch (error) {
+        if (error?.errorcode) {
+            throw new UnauthorizedError();
+        }
+        throw error;
+    }
+};
+
+/**
+ * Get a new connection token, before the current one expires
+ *
+ * @returns {Promise<String>}
+ */
+const getToken = async() => {
+    const response = await renewTokens();
+    if (!response?.token) {
         throw new UnauthorizedError();
     }
-    return params.token;
+    return response.token;
+};
+
+/**
+ * Get a new token for a subscription, before its token expires
+ *
+ * The server gives a token only for the channels that a page subscribed to in the current session.
+ * Without a token, the subscription ends.
+ *
+ * @param {Object} ctx
+ * @param {String} ctx.channel
+ * @returns {Promise<String>}
+ */
+const getSubscriptionToken = async(ctx) => {
+    const response = await renewTokens();
+    const token = response?.channels?.find((item) => item.channel === ctx.channel)?.token;
+    if (!token) {
+        throw new UnauthorizedError();
+    }
+    return token;
 };
 
 /**
@@ -73,7 +136,7 @@ const getToken = async() => {
  *
  * @param {String} hash
  * @param {Object} properties
- * @param {String|null} subscriptionToken the token that allows the user to subscribe to the channel, it does not expire
+ * @param {String|null} subscriptionToken the token that allows the user to subscribe to the channel
  */
 export function subscribe(hash, properties, subscriptionToken = null) {
     if (!centrifuge) {
@@ -82,7 +145,16 @@ export function subscribe(hash, properties, subscriptionToken = null) {
     }
 
     // Allocate Subscription to a channel.
-    const sub = centrifuge.newSubscription(hash, {token: subscriptionToken});
+    channels.add(hash);
+    const sub = centrifuge.newSubscription(hash, {token: subscriptionToken, getToken: getSubscriptionToken});
+
+    // The subscription ended for good, for example the server refused to renew its token.
+    sub.on('unsubscribed', (ctx) => {
+        channels.delete(hash);
+        if (ctx.code !== unsubscribedCodes.unsubscribeCalled) {
+            reportConnectionLost();
+        }
+    });
 
     // React on channel real-time publications.
     sub.on('publication', async(ctx) => {

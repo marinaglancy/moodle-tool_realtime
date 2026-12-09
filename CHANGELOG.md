@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - While the Centrifugo server is unavailable, sending an event no longer waits for it every time.
 - Privacy information for the PHP polling backend now declares the events that it keeps in the database
   for a few minutes.
+- Centrifugo backend stops sending a channel's events to users a few minutes after their session ends, instead of never.
+  This needs `allow_subscribe_for_client` to be off on the Centrifugo server, which 2.1.2 required to be on.
+- Centrifugo backend no longer keeps the user's session alive while a page is open.
 
 ## [2.1.2] - 2026-10-02
 

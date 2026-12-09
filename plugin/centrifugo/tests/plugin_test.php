@@ -104,14 +104,44 @@ final class plugin_test extends \advanced_testcase {
         $this->setUser($user);
         $channel = $this->create_channel();
 
+        $clock = $this->mock_clock_with_frozen();
+
         $plugin = new plugin();
         $token = $plugin->get_subscription_token($channel->get_hash());
         $payload = $this->decode_jwt($token);
 
         $this->assertEquals($channel->get_hash(), $payload['channel']);
         $this->assertEquals((string) $user->id, $payload['sub']);
-        // The token does not expire, so that the page never has to renew it.
-        $this->assertArrayNotHasKey('exp', $payload);
+        // The page renews the token before it expires, see get_token::execute().
+        $this->assertEquals($clock->time() + plugin::TOKEN_LIFETIME, $payload['exp']);
+    }
+
+    public function test_subscribe_remembers_channel_in_session(): void {
+        $this->resetAfterTest();
+        $this->set_up_centrifugo();
+        $this->setUser($this->getDataGenerator()->create_user());
+        $channel = $this->create_channel();
+        $plugin = new plugin();
+        $this->assertFalse($plugin->is_subscribed($channel->get_hash()));
+
+        $plugin->subscribe($channel);
+
+        $this->assertTrue($plugin->is_subscribed($channel->get_hash()));
+        $other = new \tool_realtime\channel(\context_system::instance(), 'mod_forum', 'discussions', 43);
+        $this->assertFalse($plugin->is_subscribed($other->get_hash()));
+    }
+
+    public function test_subscribe_guest_not_allowed_is_not_remembered(): void {
+        $this->resetAfterTest();
+        $this->set_up_centrifugo();
+        set_config('allowguests', 0, 'tool_realtime');
+        $this->setGuestUser();
+        $channel = $this->create_channel();
+        $plugin = new plugin();
+
+        $plugin->subscribe($channel);
+
+        $this->assertFalse($plugin->is_subscribed($channel->get_hash()));
     }
 
     public function test_subscribe_passes_subscription_token(): void {
@@ -119,12 +149,26 @@ final class plugin_test extends \advanced_testcase {
         $this->set_up_centrifugo();
         $this->setUser($this->getDataGenerator()->create_user());
         $channel = $this->create_channel();
+        $this->mock_clock_with_frozen();
 
         $plugin = new plugin();
         $plugin->subscribe($channel);
 
         $token = $plugin->get_subscription_token($channel->get_hash());
         $this->assertStringContainsString(json_encode($token), $this->get_page_amd_js());
+    }
+
+    public function test_init_passes_token_lifetime(): void {
+        $this->resetAfterTest();
+        $this->set_up_centrifugo();
+        $this->setUser($this->getDataGenerator()->create_user());
+        // Another test may have initialised the plugin already.
+        (new \ReflectionProperty(plugin::class, 'initialised'))->setValue(null, false);
+
+        (new plugin())->init();
+
+        // The page renews all its tokens in one request, and reuses it for half of the lifetime of the tokens.
+        $this->assertStringContainsString('"tokenlifetime":' . plugin::TOKEN_LIFETIME, $this->get_page_amd_js());
     }
 
     /**
