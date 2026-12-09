@@ -69,35 +69,11 @@ const getToken = async() => {
 };
 
 /**
- * Request a subscription token for a channel
- *
- * @param {Object} ctx
- * @param {String} ctx.channel
- * @returns {Promise<String>}
- */
-const getSubscriptionToken = async(ctx) => {
-    let token;
-    try {
-        const response = await Ajax.call([{
-            methodname: 'realtimeplugin_centrifugo_get_subscription_token',
-            args: {channel: ctx.channel},
-        }])[0];
-        token = response?.token;
-    } catch (error) {
-        token = null;
-    }
-    if (!token) {
-        throw new UnauthorizedError();
-    }
-    return token;
-};
-
-/**
  * Subscribe to events
  *
  * @param {String} hash
  * @param {Object} properties
- * @param {String|null} subscriptionToken
+ * @param {String|null} subscriptionToken the token that allows the user to subscribe to the channel, it does not expire
  */
 export function subscribe(hash, properties, subscriptionToken = null) {
     if (!centrifuge) {
@@ -106,7 +82,7 @@ export function subscribe(hash, properties, subscriptionToken = null) {
     }
 
     // Allocate Subscription to a channel.
-    const sub = centrifuge.newSubscription(hash, {token: subscriptionToken, getToken: getSubscriptionToken});
+    const sub = centrifuge.newSubscription(hash, {token: subscriptionToken});
 
     // React on channel real-time publications.
     sub.on('publication', async(ctx) => {

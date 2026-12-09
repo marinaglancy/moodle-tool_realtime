@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Support for pages that stay open for a long time: an event that tells the page that events may have been
   missed, pausing while the tab is hidden, and a check whether the current user receives events.
+- Centrifugo backend works with the default configuration of the Centrifugo server. It no longer needs
+  `allow_subscribe_for_client`.
 
 ### Fixed
 - PHP polling no longer stops receiving events after a network error, such as dropped wifi or a laptop that slept.
