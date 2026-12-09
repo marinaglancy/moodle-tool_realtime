@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Support for pages that stay open for a long time: an event that tells the page that events may have been
+  missed, pausing while the tab is hidden, and a check whether the current user receives events.
+
+### Fixed
+- PHP polling no longer stops receiving events after a network error, such as dropped wifi or a laptop that slept.
+- PHP polling no longer occasionally misses an event on pages that listen to several real-time channels.
+- While the Centrifugo server is unavailable, sending an event no longer waits for it every time.
+
 ## [2.1.2] - 2026-10-02
 
 ### Added
