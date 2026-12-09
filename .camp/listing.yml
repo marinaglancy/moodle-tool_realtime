@@ -17,6 +17,9 @@ description: |
   - **Secure channels**: subscription is only possible from PHP. The page receives a channel hash
     that authenticates the polling or websocket requests, so users cannot guess the channels of
     other contexts.
+  - **Long-lived pages**: a page that stays open for hours reconnects by itself after a network
+    error, and gets a `RESYNC` event when it may have missed events. It can pause receiving events
+    while its tab is hidden.
 
   ## Backends
 
@@ -24,8 +27,10 @@ description: |
 
   - **PHP polling** works on any Moodle site without additional software, with long or short polling.
   - **Centrifugo** delivers events over WebSockets through [Centrifugo](https://centrifugal.dev/),
-    an open-source real-time messaging server that you run yourself. Its settings can be imported
-    from a Railway template deployment or from the Centrifugo server configuration.
+    an open-source real-time messaging server that you run yourself. It works with the default
+    Centrifugo configuration, and its settings can be imported from a Railway template deployment
+    or from the Centrifugo server configuration. The
+    [setup guide](https://lmscloud.io/plugins/tool_realtime) shows how to deploy it on Railway.
 
   A test page measures the event latency and round-trip time with the enabled backend. See the
   [README](https://github.com/marinaglancy/moodle-tool_realtime#readme) for the full API.
@@ -34,9 +39,9 @@ labels:
   #   fully-free | freemium | paid-service | external-account
   #   donation-supported | commercial-support-available
   - fully-free
-# screenshots:
-#   - path: .camp/screenshots/overview.png
-#     caption: Main view
+screenshots:
+  - path: .camp/screenshots/communication-overview.png
+    caption: How PHP and JavaScript communicate. PHP subscribes the page to a channel and sends events to it from any process, and JavaScript can send data back to the plugin.
 links:
   docs: https://github.com/marinaglancy/moodle-tool_realtime#readme
   issues: https://github.com/marinaglancy/moodle-tool_realtime/issues
