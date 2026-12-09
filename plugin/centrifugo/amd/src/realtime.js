@@ -28,6 +28,7 @@ import {Centrifuge, UnauthorizedError} from './centrifuge-lazy';
 
 let params;
 let centrifuge;
+let wasConnected = false;
 
 /**
  * Initialise plugin
@@ -39,6 +40,15 @@ export function init(initParams) {
     centrifuge = new Centrifuge(params.host, {token: params.token, getToken: getToken});
     centrifuge.on('disconnected', function() {
         PubSub.publish(RealTimeEvents.CONNECTION_LOST);
+    });
+    // When a socket drops, Centrifuge reconnects by itself. The subscriptions have no recovery, so the
+    // publications that were sent in between are not delivered. The subscribe commands are already sent
+    // when 'connected' is emitted, so the page may load its state at once.
+    centrifuge.on('connected', function() {
+        if (wasConnected) {
+            PubSub.publish(RealTimeEvents.RESYNC);
+        }
+        wasConnected = true;
     });
 }
 

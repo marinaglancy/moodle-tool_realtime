@@ -24,4 +24,7 @@ export default {
     // Events you can subscribe to.
     EVENT: 'tool-realtime-event',
     CONNECTION_LOST: 'tool-realtime-connection-lost',
+    // Events may have been missed, for example after the connection was interrupted. Pages whose events
+    // carry state, or tell that the state changed, must load their state again. The event has no data.
+    RESYNC: 'tool-realtime-resync',
 };

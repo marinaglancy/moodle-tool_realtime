@@ -60,5 +60,6 @@ $string['testsettings_receive_desc'] = 'Tests how quickly events pushed from the
 $string['testsettings_receive_heading'] = 'Event delivery (server to browser)';
 $string['testsettings_receive_results'] = 'Event delivery results';
 $string['testsettings_receive_single'] = 'Receive single event';
+$string['testsettings_resync'] = 'Events may have been missed, for example because the connection was interrupted. A page that uses real-time events would load its state again now.';
 $string['testsettings_send_to_server'] = 'Send to server';
 $string['testsettings_status'] = 'Status';

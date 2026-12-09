@@ -633,6 +633,17 @@ const handlePushReset = () => {
 };
 
 /**
+ * Show that events may have been missed
+ */
+const showResync = () => {
+    const el = getRoot()?.querySelector(SELECTORS.region('resync-info'));
+    if (el) {
+        el.querySelector(SELECTORS.region('resync-time')).textContent = new Date().toLocaleTimeString();
+        el.classList.remove('d-none');
+    }
+};
+
+/**
  * Initialise the test settings page
  */
 export const init = () => {
@@ -643,6 +654,7 @@ export const init = () => {
         updateStat('receive-status', 'Connection lost');
         updateReceiveDisplay();
     });
+    PubSub.subscribe(RealTimeEvents.RESYNC, showResync);
 
     // Bind button click handlers.
     const root = getRoot();

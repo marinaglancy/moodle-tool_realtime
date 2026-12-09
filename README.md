@@ -80,7 +80,15 @@ PubSub.subscribe(RealTimeEvents.EVENT, (eventData) => {
 PubSub.subscribe(RealTimeEvents.CONNECTION_LOST, (e) => {
     console.error('Connection lost', e);
 });
+
+// Events may have been missed, for example after the connection was interrupted.
+PubSub.subscribe(RealTimeEvents.RESYNC, () => {
+    // Load the state again.
+});
 ```
+
+If your events carry state, or tell the page that the state changed, listen to `RESYNC`. Without it,
+a page that stays open for a long time can miss changes without knowing.
 
 ### Notify subscribers from server (server sends to client) ###
 

@@ -35,6 +35,9 @@
                 <span data-region="calibration-info"></span>
                 <a href="#" class="d-none" data-action="recalibrate">{{#str}}testsettings_recalibrate, tool_realtime{{/str}}</a>
             </p>
+            <div class="alert alert-info d-none" data-region="resync-info">
+                {{#str}}testsettings_resync, tool_realtime{{/str}} (<span data-region="resync-time"></span>)
+            </div>
             <div class="mb-3">
                 <div class="mb-2">
                     <button type="button" class="btn btn-primary" data-action="receive-single">

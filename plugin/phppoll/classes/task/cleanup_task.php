@@ -41,7 +41,7 @@ class cleanup_task extends scheduled_task {
      */
     public function execute() {
         global $DB;
-        $DB->delete_records_select(plugin::TABLENAME, 'timecreated < ?', [time() - 5 * MINSECS]);
+        $DB->delete_records_select(plugin::TABLENAME, 'timecreated < ?', [time() - plugin::EVENTS_LIFETIME]);
         mtrace('Done');
     }
 }

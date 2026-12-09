@@ -31,6 +31,8 @@ class plugin extends plugin_base {
     protected static $initialised = false;
     /** @var string */
     const TABLENAME = 'realtimeplugin_phppoll';
+    /** @var int How long events are kept before cleanup_task deletes them, in seconds */
+    const EVENTS_LIFETIME = 5 * MINSECS;
 
     /**
      * Is the plugin setup completed
@@ -82,7 +84,12 @@ class plugin extends plugin_base {
         $PAGE->requires->js_call_amd(
             'realtimeplugin_phppoll/realtime',
             'init',
-            [$url->out(false), $this->get_delay_between_checks(), (int)round($this->get_request_timeout() * 1000)]
+            [
+                $url->out(false),
+                $this->get_delay_between_checks(),
+                (int)round($this->get_request_timeout() * 1000),
+                self::EVENTS_LIFETIME * 1000,
+            ]
         );
     }
 

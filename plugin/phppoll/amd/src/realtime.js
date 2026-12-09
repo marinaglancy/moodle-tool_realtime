@@ -27,6 +27,13 @@ import * as RealTimeEvents from 'tool_realtime/events';
 const MAX_RETRY_DELAY = 30000;
 /** @var {Number} How much longer than the longest poll a request may take, in milliseconds */
 const REQUEST_TIMEOUT_MARGIN = 10000;
+/**
+ * @var {Number} How much earlier than the events lifetime the page asks for a resync, in milliseconds
+ *
+ * The page measures the gap between polls in the browser, while the server deletes events by the time they were
+ * stored. The two differ by the time that the requests take.
+ */
+const RESYNC_MARGIN = 30000;
 
 var params;
 var channels = [];
@@ -36,6 +43,10 @@ var ajax = new XMLHttpRequest();
 var pollTimer = null;
 /** @var {Number} The wait before polling again after errors, 0 when the last poll succeeded */
 var retryDelay = 0;
+/** @var {Number} When the last poll that succeeded ended, or when the page was initialised */
+var lastSuccess = Date.now();
+/** @var {Number} When the current request was sent */
+var requestStart = null;
 
 /**
  * Make sure we don't send requests too often
@@ -99,6 +110,11 @@ function onLoad() {
         return;
     }
     retryDelay = 0;
+    if (params.eventslifetime && requestStart - lastSuccess > params.eventslifetime - RESYNC_MARGIN) {
+        // The events that were stored since the last poll may have been deleted before this poll asked for them.
+        PubSub.publish(RealTimeEvents.RESYNC);
+    }
+    lastSuccess = Date.now();
 
     // Process results - trigger all necessary Javascript/jQuery events.
     var events = json.events;
@@ -153,6 +169,7 @@ function poll() {
     ajax.open('POST', pollURL, true);
     ajax.timeout = params.maxduration + params.timeout + REQUEST_TIMEOUT_MARGIN;
     ajax.setRequestHeader("Content-type", "application/x-www-form-urlencoded");
+    requestStart = Date.now();
     ajax.send(query);
 }
 
@@ -162,15 +179,18 @@ function poll() {
  * @param {String} pollURLParam
  * @param {Number} timeout the check interval, in milliseconds
  * @param {Number} maxDuration the longest time that poll.php waits for events, in milliseconds
+ * @param {Number} eventsLifetime how long the server keeps events, in milliseconds
  */
-export function init(pollURLParam, timeout, maxDuration) {
+export function init(pollURLParam, timeout, maxDuration, eventsLifetime) {
     if (params) {
         // Log console dev error.
     } else {
         params = {
             timeout: timeout,
             maxduration: maxDuration,
+            eventslifetime: eventsLifetime,
         };
+        lastSuccess = Date.now();
     }
     pollURL = pollURLParam;
 }
