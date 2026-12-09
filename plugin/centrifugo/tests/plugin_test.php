@@ -62,6 +62,18 @@ final class plugin_test extends \advanced_testcase {
         $this->assertFalse($plugin->is_set_up());
     }
 
+    public function test_can_subscribe(): void {
+        $this->resetAfterTest();
+        $this->setUser($this->getDataGenerator()->create_user());
+        $plugin = new plugin();
+
+        // A plugin that is not set up does not deliver events.
+        $this->assertFalse($plugin->can_subscribe());
+
+        $this->set_up_centrifugo();
+        $this->assertTrue($plugin->can_subscribe());
+    }
+
     public function test_get_token(): void {
         $this->resetAfterTest();
         set_config('host', 'localhost:8000', 'realtimeplugin_centrifugo');

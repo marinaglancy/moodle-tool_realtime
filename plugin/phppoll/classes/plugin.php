@@ -48,7 +48,7 @@ class plugin extends plugin_base {
      */
     public function subscribe(channel $channel): void {
         global $PAGE, $SESSION, $DB;
-        if (!$this->is_set_up() || !isloggedin() || (isguestuser() && !$this->allow_guests())) {
+        if (!$this->can_subscribe()) {
             return;
         }
         self::init();
@@ -74,7 +74,7 @@ class plugin extends plugin_base {
      */
     public function init(): void {
         global $PAGE;
-        if (self::$initialised || !$this->is_set_up() || !isloggedin() || (isguestuser() && !$this->allow_guests())) {
+        if (self::$initialised || !$this->can_subscribe()) {
             return;
         }
         self::$initialised = true;

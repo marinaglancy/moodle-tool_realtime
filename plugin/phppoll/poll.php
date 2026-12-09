@@ -38,7 +38,7 @@ if (!$plugin || !($plugin instanceof realtimeplugin_phppoll\plugin)) {
     throw new moodle_exception('realtimenotenabled', 'tool_realtime');
 }
 
-if (!isloggedin() || (isguestuser() && !$plugin->allow_guests())) {
+if (!$plugin->can_subscribe()) {
     throw new \require_login_exception('');
 }
 

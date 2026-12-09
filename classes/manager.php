@@ -114,6 +114,18 @@ class manager {
     }
 
     /**
+     * Checks if the current user receives the events of the given component.
+     *
+     * When this returns false, {@see channel::subscribe()} does nothing, and the page does not update by itself.
+     *
+     * @param string $component Frankenstyle plugin name
+     * @return bool
+     */
+    public static function can_subscribe(string $component): bool {
+        return self::is_enabled($component) && self::get_plugin()->can_subscribe();
+    }
+
+    /**
      * Invoked when the client calls RealTimeApi.sendToServer() in JavaScript.
      *
      * Dispatches the payload to the component's PLUGINNAME_realtime_event_received()

@@ -146,6 +146,14 @@ if (\tool_realtime\manager::is_enabled($component)) {
 }
 ```
 
+Check if the current user receives events. They do not when they are not logged in, or are a guest
+and guests are not allowed. Then `$channel->subscribe()` does nothing and the page does not update by itself:
+```php
+if (!\tool_realtime\manager::can_subscribe($component)) {
+    // For example, offer a button to reload.
+}
+```
+
 ## Examples ##
 
 - **test_settings.php** - A test page to test real-time communication and demonstrate how to use the API in plugins.

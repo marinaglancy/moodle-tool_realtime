@@ -71,6 +71,17 @@ abstract class plugin_base {
     }
 
     /**
+     * Whether the current user receives events on the pages that subscribe to them
+     *
+     * The plugin must be set up, and the user must be logged in and must not be a guest, unless guests are allowed.
+     *
+     * @return bool
+     */
+    public function can_subscribe(): bool {
+        return $this->is_set_up() && isloggedin() && (!isguestuser() || $this->allow_guests());
+    }
+
+    /**
      * Subscribe the current page to receive notifications about events
      *
      * @param channel $channel

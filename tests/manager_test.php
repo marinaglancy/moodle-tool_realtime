@@ -35,4 +35,34 @@ final class manager_test extends \advanced_testcase {
         $this->assertTrue(\tool_realtime\manager::get_plugin()->is_enabled());
         $this->assertEquals(\tool_realtime\manager::get_enabled_plugin_name(), \tool_realtime\manager::get_plugin()->get_name());
     }
+
+    public function test_can_subscribe_user(): void {
+        $this->resetAfterTest();
+        $this->setUser($this->getDataGenerator()->create_user());
+        $this->assertTrue(manager::can_subscribe('mod_myplugin'));
+    }
+
+    public function test_can_subscribe_not_logged_in(): void {
+        $this->resetAfterTest();
+        $this->setUser(null);
+        $this->assertFalse(manager::can_subscribe('mod_myplugin'));
+    }
+
+    public function test_can_subscribe_guest(): void {
+        $this->resetAfterTest();
+        $this->setGuestUser();
+
+        set_config('allowguests', 0, 'tool_realtime');
+        $this->assertFalse(manager::can_subscribe('mod_myplugin'));
+
+        set_config('allowguests', 1, 'tool_realtime');
+        $this->assertTrue(manager::can_subscribe('mod_myplugin'));
+    }
+
+    public function test_can_subscribe_no_plugin_enabled(): void {
+        $this->resetAfterTest();
+        $this->setUser($this->getDataGenerator()->create_user());
+        set_config('enabled', '', 'tool_realtime');
+        $this->assertFalse(manager::can_subscribe('mod_myplugin'));
+    }
 }

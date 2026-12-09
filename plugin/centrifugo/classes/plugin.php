@@ -108,7 +108,7 @@ class plugin extends plugin_base {
      */
     public function init(): void {
         global $PAGE, $USER, $DB;
-        if (self::$initialised || !$this->is_set_up() || !isloggedin() || (isguestuser() && !$this->allow_guests())) {
+        if (self::$initialised || !$this->can_subscribe()) {
             return;
         }
         self::$initialised = true;
@@ -132,7 +132,7 @@ class plugin extends plugin_base {
     #[\Override]
     public function subscribe(channel $channel): void {
         global $PAGE;
-        if (!$this->is_set_up() || !isloggedin() || (isguestuser() && !$this->allow_guests())) {
+        if (!$this->can_subscribe()) {
             return;
         }
         $this->init();
