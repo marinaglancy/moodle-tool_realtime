@@ -25,10 +25,17 @@ import * as PubSub from 'core/pubsub';
 import * as RealTimeEvents from 'tool_realtime/events';
 import * as Ajax from 'core/ajax';
 import {setImplementation} from 'tool_realtime/api';
-import {Centrifuge, SubscriptionState, UnauthorizedError, disconnectedCodes, unsubscribedCodes} from './centrifuge-lazy';
+import {Centrifuge, SubscriptionState, UnauthorizedError, disconnectedCodes, subscribingCodes, unsubscribedCodes}
+    from './centrifuge-lazy';
 
 /** @var {Number} How long subscribe() waits for a subscription to start while the page is not paused, in ms */
 const SUBSCRIBE_TIMEOUT = 10000;
+/**
+ * @var {String[]} The errors of the token request after which no token is renewed: the session ended
+ *
+ * Not 'requireloginerror': the token request gets it in maintenance mode, which is temporary.
+ */
+const FINAL_ERRORS = ['servicerequireslogin', 'invalidsesskey', 'noguest', 'realtimenotenabled'];
 
 let params;
 let centrifuge;
@@ -138,8 +145,8 @@ function resume() {
  * All tokens of the page expire at the same time, so Centrifuge asks for them together, and one request
  * renews them all: the tokens of a request are used until half of their lifetime has passed, or until the page
  * subscribes to a channel that the request did not have. The request
- * does not extend the session. When the server refuses, for example because the session ended, the tokens
- * are not renewed. Other errors, for example a dropped network connection, are retried later.
+ * does not extend the session. When the session ended, the tokens are not renewed. Other errors, for example
+ * a dropped network connection or a running upgrade, are retried later.
  *
  * @returns {Promise<Object>} the connection token and the tokens of the channels
  */
@@ -162,7 +169,7 @@ const renewTokens = async() => {
     try {
         return await renewal.promise;
     } catch (error) {
-        if (error?.errorcode) {
+        if (FINAL_ERRORS.includes(error?.errorcode)) {
             throw new UnauthorizedError();
         }
         throw error;
@@ -260,6 +267,13 @@ export function subscribe(hash, properties, subscriptionToken = null) {
             reportConnectionLost();
         }
         resyncWhenSubscribed();
+    });
+    // The server ended the subscription on a working connection, for example because its token expired while the
+    // token request failed, and Centrifuge subscribes again.
+    sub.on('subscribing', (ctx) => {
+        if (ctx.code !== subscribingCodes.subscribeCalled && ctx.code !== subscribingCodes.transportClosed) {
+            resyncPending = true;
+        }
     });
     sub.on('subscribed', resyncWhenSubscribed);
 

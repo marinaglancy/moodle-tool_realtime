@@ -25,6 +25,8 @@
 define('AJAX_SCRIPT', true);
 define('READ_ONLY_SESSION', true);
 define('NO_SESSION_UPDATE', true);
+// The spaces that the script writes while it waits must reach the browser, see below.
+define('NO_OUTPUT_BUFFERING', true);
 
 require_once(__DIR__ . '/../../../../../config.php'); // phpcs:ignore moodle.Files.RequireLogin.Missing
 
@@ -46,7 +48,7 @@ $channels = optional_param_array('channels', [], PARAM_RAW);
 // For each channel, the id of the last event that the page has.
 $fromids = optional_param_array('fromids', [], PARAM_INT);
 if (!$fromids) {
-    // Pages that were loaded before version 2026121000 send one id for all channels.
+    // Pages that were loaded before each channel had its own id send one id for all channels.
     $fromid = optional_param('fromid', 0, PARAM_INT);
     $fromids = array_map(fn() => $fromid, $channels);
 }
@@ -54,7 +56,7 @@ if (!$fromids) {
 // Validate requested channels against subscriptions stored in the session.
 $subscribedchannels = $plugin->get_subscribed_channels($channels, $fromids);
 if ($subscribedchannels === null) {
-    echo json_encode(['error' => 'Invalid channel']);
+    echo json_encode(['error' => 'Invalid channel', 'errorcode' => 'invalidchannel']);
     exit;
 }
 
@@ -96,5 +98,10 @@ while (true) {
         echo json_encode(['success' => 1, 'events' => []]);
         exit;
     }
+    // PHP notices that the page has aborted the request, for example when it paused or polls again, only when it
+    // writes. It then ends this script, which would otherwise hold a web server worker until the timeout. The JSON
+    // that follows may start with spaces.
+    echo ' ';
+    flush();
     usleep($sleepinterval);
 }

@@ -50,15 +50,32 @@ class plugin extends plugin_base {
      */
     public function subscribe(channel $channel): void {
         global $PAGE;
-        if (!($data = $this->register_subscription($channel))) {
+        if (($arguments = $this->prepare_subscription($channel)) === null) {
             return;
         }
         $this->init();
-        $PAGE->requires->js_call_amd($data['module'], 'subscribe', $data['subscribe']);
+        $PAGE->requires->js_call_amd('realtimeplugin_phppoll/realtime', 'subscribe', $arguments);
     }
 
     #[\Override]
     public function register_subscription(channel $channel): ?array {
+        if (($arguments = $this->prepare_subscription($channel)) === null) {
+            return null;
+        }
+        return [
+            'module' => 'realtimeplugin_phppoll/realtime',
+            'init' => $this->get_init_arguments(),
+            'subscribe' => $arguments,
+        ];
+    }
+
+    /**
+     * Register the channel in the session
+     *
+     * @param channel $channel
+     * @return array|null the arguments of subscribe() in the JS module, null when the user does not receive events
+     */
+    protected function prepare_subscription(channel $channel): ?array {
         global $DB;
         if (!$this->can_subscribe()) {
             return null;
@@ -66,11 +83,7 @@ class plugin extends plugin_base {
         $fromid = (int)$DB->get_field_sql("SELECT max(id) FROM {" . self::TABLENAME . "}");
         $hash = $channel->get_hash();
         $this->remember_channel($hash, $fromid);
-        return [
-            'module' => 'realtimeplugin_phppoll/realtime',
-            'init' => $this->get_init_arguments(),
-            'subscribe' => [$hash, $fromid],
-        ];
+        return [$hash, $fromid];
     }
 
     /**

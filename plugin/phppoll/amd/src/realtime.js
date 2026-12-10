@@ -26,6 +26,8 @@ import {setImplementation} from 'tool_realtime/api';
 
 /** @var {Number} The longest wait before polling again after errors, in milliseconds */
 const MAX_RETRY_DELAY = 30000;
+/** @var {String[]} The errors of poll.php after which the page stops polling: the session ended */
+const FINAL_ERRORS = ['invalidchannel', 'requireloginerror', 'sessionexpired', 'realtimenotenabled'];
 /** @var {Number} How much longer than the longest poll a request may take, in milliseconds */
 const REQUEST_TIMEOUT_MARGIN = 10000;
 /**
@@ -72,8 +74,9 @@ function checkRequestCounter() {
         curTime = curDate.getTime();
     requestscounter.push(curTime);
     requestscounter = requestscounter.slice(-10);
-    // If there were 10 requests in less than 5 seconds, it must be an error. Stop polling.
-    if (requestscounter.length >= 10 && curTime - requestscounter[0] < 5000) {
+    // The page waits at least the check interval between requests. If there were 10 requests in less than
+    // 5 check intervals, it must be an error. Stop polling.
+    if (requestscounter.length >= 10 && curTime - requestscounter[0] < params.timeout * 5) {
         connectionLost();
         return false;
     }
@@ -92,7 +95,8 @@ function schedulePoll(delay = params.timeout) {
 }
 
 /**
- * The request failed on the network, timed out, or the server did not answer with JSON: poll again later
+ * The request failed on the network, timed out, the server did not answer with JSON, or it answered with
+ * a temporary error: poll again later
  *
  * The wait doubles after each error, from the check interval up to MAX_RETRY_DELAY. Polling again at the
  * check interval could trip the guard of checkRequestCounter() on a site with a short check interval.
@@ -118,9 +122,13 @@ function onLoad() {
         onError();
         return;
     }
-    if (!json.success || json.success !== 1) {
-        // Poll.php returned an error or an exception. Stop trying to poll.
-        connectionLost();
+    if (json.success !== 1) {
+        if (FINAL_ERRORS.includes(json.errorcode)) {
+            connectionLost();
+        } else {
+            // A temporary error, for example during an upgrade of the site.
+            onError();
+        }
         return;
     }
     retryDelay = 0;

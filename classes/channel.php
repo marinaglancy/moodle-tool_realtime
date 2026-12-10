@@ -74,6 +74,9 @@ class channel {
      * This function must be called in PHP when a page is rendered.
      * On the page itself in the JS the plugin needs to listen to the PubSub event, see README for examples.
      *
+     * The session must be writable, because the channel is registered in it: a page rendered by a request that does
+     * not save the session, for example a web service with 'readonlysession', stops receiving events.
+     *
      * @return void
      */
     public function subscribe(): void {

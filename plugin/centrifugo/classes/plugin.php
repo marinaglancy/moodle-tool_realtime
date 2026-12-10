@@ -187,15 +187,32 @@ class plugin extends plugin_base {
     #[\Override]
     public function subscribe(channel $channel): void {
         global $PAGE;
-        if (!($data = $this->register_subscription($channel))) {
+        if (($arguments = $this->prepare_subscription($channel)) === null) {
             return;
         }
         $this->init();
-        $PAGE->requires->js_call_amd($data['module'], 'subscribe', $data['subscribe']);
+        $PAGE->requires->js_call_amd('realtimeplugin_centrifugo/realtime', 'subscribe', $arguments);
     }
 
     #[\Override]
     public function register_subscription(channel $channel): ?array {
+        if (($arguments = $this->prepare_subscription($channel)) === null) {
+            return null;
+        }
+        return [
+            'module' => 'realtimeplugin_centrifugo/realtime',
+            'init' => $this->get_init_arguments(),
+            'subscribe' => $arguments,
+        ];
+    }
+
+    /**
+     * Register the channel in the session
+     *
+     * @param channel $channel
+     * @return array|null the arguments of subscribe() in the JS module, null when the user does not receive events
+     */
+    protected function prepare_subscription(channel $channel): ?array {
         global $SESSION;
         if (!$this->can_subscribe()) {
             return null;
@@ -208,11 +225,7 @@ class plugin extends plugin_base {
         }
         $SESSION->realtimecentrifugochannels[$channelhash] = true;
 
-        return [
-            'module' => 'realtimeplugin_centrifugo/realtime',
-            'init' => $this->get_init_arguments(),
-            'subscribe' => [$channelhash, $channel->get_properties(), $this->get_subscription_token($channelhash)],
-        ];
+        return [$channelhash, $channel->get_properties(), $this->get_subscription_token($channelhash)];
     }
 
     /**

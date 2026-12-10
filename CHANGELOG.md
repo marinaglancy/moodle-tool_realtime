@@ -27,6 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Centrifugo backend no longer keeps the user's session alive while a page is open.
 - PHP polling no longer returns events that were stored before the page subscribed to the channel.
 - Privacy API of PHP polling deletes the stored events of a context when all its data is deleted.
+- Open pages no longer stop receiving events for good after a temporary error of the site, such as a running upgrade.
+- PHP polling no longer stops by itself when the check interval is shorter than half a second.
+- PHP polling frees the web server worker when the user leaves the page, instead of holding it until the request timeout.
 
 ## [2.1.2] - 2026-10-02
 
