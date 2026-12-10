@@ -24,12 +24,15 @@
 import * as PubSub from 'core/pubsub';
 import * as RealTimeEvents from 'tool_realtime/events';
 import * as Ajax from 'core/ajax';
-import {Centrifuge, UnauthorizedError, unsubscribedCodes} from './centrifuge-lazy';
+import {setImplementation} from 'tool_realtime/api';
+import {Centrifuge, UnauthorizedError, disconnectedCodes, unsubscribedCodes} from './centrifuge-lazy';
 
 let params;
 let centrifuge;
-let wasConnected = false;
+/** @var {Boolean} mayHaveMissedEvents the page may have missed events before the next connection */
+let mayHaveMissedEvents = false;
 let connectionLost = false;
+let paused = false;
 /** @var {Set<String>} channels the hashes of the channels that the page receives events from */
 const channels = new Set();
 /** @var {Object|null} renewal the last request that renewed the tokens: when it started and its promise */
@@ -53,16 +56,49 @@ const reportConnectionLost = () => {
 export function init(initParams) {
     params = initParams;
     centrifuge = new Centrifuge(params.host, {token: params.token, getToken: getToken});
-    centrifuge.on('disconnected', reportConnectionLost);
+    centrifuge.on('disconnected', (ctx) => {
+        // A pause disconnects on purpose.
+        if (ctx.code !== disconnectedCodes.disconnectCalled) {
+            reportConnectionLost();
+        }
+    });
     // When a socket drops, Centrifuge reconnects by itself. The subscriptions have no recovery, so the
-    // publications that were sent in between are not delivered. The subscribe commands are already sent
-    // when 'connected' is emitted, so the page may load its state at once.
+    // publications that were sent in between, or during a pause, are not delivered. The subscribe commands
+    // are already sent when 'connected' is emitted, so the page may load its state at once.
     centrifuge.on('connected', function() {
-        if (wasConnected) {
+        if (mayHaveMissedEvents) {
             PubSub.publish(RealTimeEvents.RESYNC);
         }
-        wasConnected = true;
+        mayHaveMissedEvents = true;
     });
+    setImplementation({pause, resume});
+}
+
+/**
+ * Disconnect until resume(), called through tool_realtime/api
+ *
+ * The subscriptions are kept. Their tokens and the connection token are not renewed during the pause.
+ */
+function pause() {
+    paused = true;
+    mayHaveMissedEvents = true;
+    centrifuge.disconnect();
+}
+
+/**
+ * Connect again after pause(), called through tool_realtime/api
+ *
+ * Once connected, the page gets RESYNC, because the events that were sent during the pause are not delivered.
+ * Expired tokens are renewed when connecting. After CONNECTION_LOST the page stays disconnected.
+ */
+function resume() {
+    if (!paused) {
+        return;
+    }
+    paused = false;
+    if (!connectionLost) {
+        centrifuge.connect();
+    }
 }
 
 /**
@@ -167,5 +203,7 @@ export function subscribe(hash, properties, subscriptionToken = null) {
     sub.subscribe();
 
     // Trigger actual connection establishment (does nothing if already connected or connecting).
-    centrifuge.connect();
+    if (!paused) {
+        centrifuge.connect();
+    }
 }

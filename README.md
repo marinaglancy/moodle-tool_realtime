@@ -91,7 +91,8 @@ If your events carry state, or tell the page that the state changed, listen to `
 a page that stays open for a long time can miss changes without knowing.
 
 A page that stays open for a long time can pause receiving events while its tab is hidden. With PHP
-polling, a page that waits for events holds a web worker on the server. Pausing applies to the whole
+polling, a page that waits for events holds a web worker on the server. With Centrifugo, it keeps a
+connection to the Centrifugo server and renews its tokens every few minutes. Pausing applies to the whole
 page, also to other plugins on it. The events sent during the pause arrive after `resume()`, or the page
 gets `RESYNC` when they may have been missed.
 ```javascript

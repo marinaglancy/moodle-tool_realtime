@@ -68,7 +68,7 @@ export function setImplementation(plugin) {
  * Stop receiving events, for example while the tab of the page is hidden
  *
  * This pauses the whole page, also for the other plugins that receive events on it. A realtime plugin
- * whose connection costs little while idle, such as a websocket, may keep delivering events. After resume(),
+ * whose connection costs little while idle may keep delivering events. After resume(),
  * the page receives the events that were sent during the pause, or the RESYNC event when they may have
  * been missed.
  */
