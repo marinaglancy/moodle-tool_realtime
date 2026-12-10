@@ -17,6 +17,7 @@
 namespace tool_realtime\task;
 
 use tool_realtime\channel;
+use tool_realtime\external\send_test_events;
 
 /**
  * Ad-hoc task that pushes a burst of test events
@@ -44,12 +45,15 @@ class burst_test extends \core\task\adhoc_task {
         $burstid = $data->burstid ?? '';
         $delay = (int)($data->delay ?? 0);
         $scheduledtime = (int)($data->scheduledtime ?? 0);
+        $clock = \core\di::get(\core\clock::class);
 
         // Abort if the task is too old — the client is no longer listening.
-        if ($scheduledtime > 0 && (time() - $scheduledtime) > 90) {
-            mtrace("Burst test task skipped: scheduled " . (time() - $scheduledtime) . "s ago (limit 90s).");
+        $now = $clock->time();
+        if ($scheduledtime > 0 && ($now - $scheduledtime) > 90) {
+            mtrace("Burst test task skipped: scheduled " . ($now - $scheduledtime) . "s ago (limit 90s).");
             return;
         }
+        $deadline = $now + send_test_events::MAX_DURATION;
 
         // Often executed after changing settings. Make sure they are not cached.
         \cache::make('core', 'config')->delete('tool_realtime');
@@ -60,6 +64,10 @@ class burst_test extends \core\task\adhoc_task {
         for ($i = 0; $i < $count; $i++) {
             if ($i > 0 && $delay > 0) {
                 usleep($delay * 1000);
+            }
+            if ($clock->time() > $deadline) {
+                mtrace("Burst test task stopped after " . send_test_events::MAX_DURATION . "s, $i of $count events sent.");
+                break;
             }
             $channel->notify([
                 'senttime' => (int)(microtime(true) * 1000),

@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - PHP polling no longer stops by itself when the check interval is shorter than half a second.
 - PHP polling frees the web server worker when the user leaves the page, instead of holding it until the request timeout.
 - PHP polling no longer fails to send an event when the channel details are longer than 100 characters.
+- Test settings page refuses a burst of events that would take longer than 10 minutes.
 
 ## [2.1.2] - 2026-10-02
 

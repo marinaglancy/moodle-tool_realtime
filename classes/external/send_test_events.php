@@ -30,6 +30,9 @@ use tool_realtime\channel;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class send_test_events extends external_api {
+    /** @var int The longest time that sending a burst may take, in seconds */
+    public const MAX_DURATION = 10 * MINSECS;
+
     /**
      * Describes the parameters
      *
@@ -65,10 +68,13 @@ class send_test_events extends external_api {
         require_capability('moodle/site:config', $context);
 
         if ($count < 1 || $count > 10000) {
-            throw new \invalid_parameter_exception('Count must be between 1 and 10000');
+            throw new \moodle_exception('burstcountinvalid', 'tool_realtime', '', 10000);
         }
         if ($delay < 0 || $delay > 60000) {
-            throw new \invalid_parameter_exception('Delay must be between 0 and 60000');
+            throw new \moodle_exception('burstdelayinvalid', 'tool_realtime', '', 60000);
+        }
+        if (($count - 1) * $delay > self::MAX_DURATION * 1000) {
+            throw new \moodle_exception('bursttoolong', 'tool_realtime', '', self::MAX_DURATION / MINSECS);
         }
 
         if ($useadhoc) {
