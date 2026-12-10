@@ -25,5 +25,5 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'realtimeplugin_phppoll';
-$plugin->version = 2026120900;
+$plugin->version = 2026121000;
 $plugin->requires = 2024100700;

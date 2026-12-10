@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Open pages no longer stop receiving events for good after a temporary error of the site, such as a running upgrade.
 - PHP polling no longer stops by itself when the check interval is shorter than half a second.
 - PHP polling frees the web server worker when the user leaves the page, instead of holding it until the request timeout.
+- PHP polling no longer fails to send an event when the channel details are longer than 100 characters.
 
 ## [2.1.2] - 2026-10-02
 

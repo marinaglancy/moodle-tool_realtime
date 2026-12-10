@@ -87,5 +87,17 @@ function xmldb_realtimeplugin_phppoll_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026020700, 'realtimeplugin', 'phppoll');
     }
 
+    if ($oldversion < 2026121000) {
+        // Changing type of field channeldetails on table realtimeplugin_phppoll to text.
+        $table = new xmldb_table('realtimeplugin_phppoll');
+        $field = new xmldb_field('channeldetails', XMLDB_TYPE_TEXT, null, null, XMLDB_NOTNULL, null, null, 'itemid');
+
+        // Launch change of type for field channeldetails.
+        $dbman->change_field_type($table, $field);
+
+        // Phppoll savepoint reached.
+        upgrade_plugin_savepoint(true, 2026121000, 'realtimeplugin', 'phppoll');
+    }
+
     return true;
 }

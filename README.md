@@ -87,7 +87,7 @@ import * as PubSub from 'core/pubsub';
 import * as RealTimeEvents from 'tool_realtime/events';
 
 PubSub.subscribe(RealTimeEvents.EVENT, (eventData) => {
-    const {component, area, itemid, contextid, payload} = eventData;
+    const {component, area, itemid, channeldetails, payload} = eventData;
     if (component === 'mod_myplugin' && area === 'myarea') {
         console.log('Received payload', payload);
     }

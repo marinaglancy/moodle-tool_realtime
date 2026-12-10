@@ -89,6 +89,18 @@ final class plugin_test extends advanced_testcase {
         $this->assertEquals(['a' => 'b'], $result->payload);
     }
 
+    public function test_notify_with_long_channel_details(): void {
+        $this->resetAfterTest();
+        $plugin = new plugin();
+        $details = json_encode(['conversation' => str_repeat('x', 500)]);
+        $channel = new \tool_realtime\channel(\context_system::instance(), 'testcomponent', 'testarea', 0, $details);
+        $plugin->notify($channel, ['a' => 'b']);
+
+        $results = $plugin->get_all([$channel->get_hash() => 0]);
+        $this->assertCount(1, $results);
+        $this->assertSame($details, reset($results)->channeldetails);
+    }
+
     /**
      * Create a channel in the system context
      *
