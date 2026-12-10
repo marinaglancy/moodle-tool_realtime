@@ -42,4 +42,20 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
             array_keys($table->get_privacy_fields())
         );
     }
+
+    public function test_delete_data_for_all_users_in_context(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('enabled', 'phppoll', 'tool_realtime');
+        $course = $this->getDataGenerator()->create_course();
+        $coursecontext = \context_course::instance($course->id);
+        $plugin = new \realtimeplugin_phppoll\plugin();
+        $plugin->notify(new \tool_realtime\channel($coursecontext, 'mod_forum', 'discussions', 1), ['a' => 1]);
+        $plugin->notify(new \tool_realtime\channel(\context_system::instance(), 'mod_forum', 'discussions', 1), ['a' => 2]);
+
+        provider::delete_data_for_all_users_in_context($coursecontext);
+
+        $this->assertEquals(0, $DB->count_records('realtimeplugin_phppoll', ['contextid' => $coursecontext->id]));
+        $this->assertEquals(1, $DB->count_records('realtimeplugin_phppoll'));
+    }
 }

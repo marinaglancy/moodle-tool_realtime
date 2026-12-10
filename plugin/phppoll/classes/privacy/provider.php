@@ -82,9 +82,13 @@ class provider implements
     /**
      * Delete all data for all users in the specified context.
      *
+     * The events of the context's channels are deleted, also those that wait to be delivered.
+     *
      * @param \context $context The specific context to delete data for.
      */
     public static function delete_data_for_all_users_in_context(\context $context) {
+        global $DB;
+        $DB->delete_records(\realtimeplugin_phppoll\plugin::TABLENAME, ['contextid' => $context->id]);
     }
 
     /**
