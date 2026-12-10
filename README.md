@@ -53,7 +53,7 @@ so the same channel object can be used for both subscribing and notifying.
 
 ### Subscribe and listen to events (client receives from server) ###
 
-For security reasons, subscription is only allowed from PHP. The channel hash is
+For security reasons, only PHP can let a page subscribe to a channel. The channel hash is
 generated on the server and verified when polling, which ensures that attackers
 cannot guess the channel from the JavaScript. For example, if you subscribe to
 events in module 15, you cannot guess the channel hash for module 16.
@@ -62,6 +62,23 @@ Subscribe in PHP before rendering the page:
 ```php
 $channel = new \tool_realtime\channel($context, $component, $area, $itemid, $channeldetails);
 $channel->subscribe();
+```
+
+Or subscribe after the page has loaded. A web service of your plugin checks the access, registers the
+subscription and returns its data. The web service needs a writable session, so it must not have `readonlysession`.
+```php
+return [
+    'hash' => $channel->get_hash(),
+    'subscription' => json_encode($channel->register_subscription()),
+];
+```
+```javascript
+import {subscribe, unsubscribe} from 'tool_realtime/api';
+
+// True once the page receives the events of the channel.
+const subscribed = await subscribe(JSON.parse(response.subscription));
+// Stop receiving them.
+unsubscribe(response.hash);
 ```
 
 Listen in Javascript on the page:

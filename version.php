@@ -26,7 +26,7 @@ defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'tool_realtime';
 $plugin->release = '2.1.2';
-$plugin->version = 2026120900;
+$plugin->version = 2026121000;
 $plugin->requires = 2024100700;
 $plugin->supported = [405, 503];
 $plugin->maturity  = MATURITY_STABLE;

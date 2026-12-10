@@ -25,7 +25,7 @@ import Ajax from 'core/ajax';
 import Config from 'core/config';
 import * as PubSub from 'core/pubsub';
 import RealTimeEvents from 'tool_realtime/events';
-import {sendToServer, pause, resume} from 'tool_realtime/api';
+import {sendToServer, pause, resume, subscribe, unsubscribe} from 'tool_realtime/api';
 
 /** @type {number} Seconds without events before showing timeout warning */
 const RECEIVE_TIMEOUT_SEC = 90;
@@ -49,6 +49,9 @@ let receiveTimeoutId = null;
 
 /** @type {number|null} Estimated clock offset (server - browser) in ms, null if not yet calibrated */
 let clockOffset = null;
+
+/** @type {String} The hash of the test channel */
+let channelHash = null;
 
 /** @type {number} Number of calibration round-trips */
 const CALIBRATION_SAMPLES = 5;
@@ -648,6 +651,46 @@ const handlePause = (pausing) => {
 };
 
 /**
+ * Show whether the page is subscribed to the test channel
+ *
+ * @param {Boolean} subscribed
+ * @param {String} status
+ */
+const showSubscription = (subscribed, status) => {
+    getRoot().querySelector(SELECTORS.action('unsubscribe')).classList.toggle('d-none', !subscribed);
+    getRoot().querySelector(SELECTORS.action('subscribe')).classList.toggle('d-none', subscribed);
+    getRoot().querySelector(SELECTORS.region('subscription-status')).textContent = status;
+};
+
+/**
+ * Handle the subscribe button: subscribe to the test channel as a page does after it has loaded
+ */
+const handleSubscribe = async() => {
+    const button = getRoot().querySelector(SELECTORS.action('subscribe'));
+    button.disabled = true;
+    getRoot().querySelector(SELECTORS.region('subscription-status')).textContent = 'Subscribing...';
+    try {
+        const response = await Ajax.call([{methodname: 'tool_realtime_subscribe_test_channel', args: {}}])[0];
+        if (await subscribe(JSON.parse(response.data))) {
+            showSubscription(true, 'Subscribed');
+        } else {
+            showSubscription(false, 'Subscription failed');
+        }
+    } catch (err) {
+        showSubscription(false, 'Subscription failed: ' + extractErrorMessage(err));
+    }
+    button.disabled = false;
+};
+
+/**
+ * Handle the unsubscribe button
+ */
+const handleUnsubscribe = () => {
+    unsubscribe(channelHash);
+    showSubscription(false, 'Unsubscribed');
+};
+
+/**
  * Show that events may have been missed
  */
 const showResync = () => {
@@ -660,8 +703,11 @@ const showResync = () => {
 
 /**
  * Initialise the test settings page
+ *
+ * @param {String} hash the hash of the test channel
  */
-export const init = () => {
+export const init = (hash) => {
+    channelHash = hash;
     // Subscribe to realtime events for the receive test.
     PubSub.subscribe(RealTimeEvents.EVENT, onEventReceived);
     PubSub.subscribe(RealTimeEvents.CONNECTION_LOST, () => {
@@ -686,6 +732,8 @@ export const init = () => {
         'recalibrate': calibrateClockOffset,
         'pause': () => handlePause(true),
         'resume': () => handlePause(false),
+        'subscribe': handleSubscribe,
+        'unsubscribe': handleUnsubscribe,
     };
 
     root.addEventListener('click', (e) => {

@@ -144,6 +144,45 @@ final class plugin_test extends \advanced_testcase {
         $this->assertFalse($plugin->is_subscribed($channel->get_hash()));
     }
 
+    public function test_register_subscription(): void {
+        $this->resetAfterTest();
+        $this->set_up_centrifugo();
+        $this->setUser($this->getDataGenerator()->create_user());
+        $this->mock_clock_with_frozen();
+        $channel = $this->create_channel();
+        $plugin = new plugin();
+
+        $data = $plugin->register_subscription($channel);
+
+        $this->assertEquals([
+            'module' => 'realtimeplugin_centrifugo/realtime',
+            'init' => [[
+                'host' => 'wss://localhost:8000/connection/websocket',
+                'token' => $plugin->get_token(),
+                'tokenlifetime' => plugin::TOKEN_LIFETIME,
+            ]],
+            'subscribe' => [
+                $channel->get_hash(),
+                $channel->get_properties(),
+                $plugin->get_subscription_token($channel->get_hash()),
+            ],
+        ], $data);
+        // The page can now renew the subscription token.
+        $this->assertTrue($plugin->is_subscribed($channel->get_hash()));
+    }
+
+    public function test_register_subscription_guest_not_allowed(): void {
+        $this->resetAfterTest();
+        $this->set_up_centrifugo();
+        set_config('allowguests', 0, 'tool_realtime');
+        $this->setGuestUser();
+        $channel = $this->create_channel();
+        $plugin = new plugin();
+
+        $this->assertNull($plugin->register_subscription($channel));
+        $this->assertFalse($plugin->is_subscribed($channel->get_hash()));
+    }
+
     public function test_subscribe_passes_subscription_token(): void {
         $this->resetAfterTest();
         $this->set_up_centrifugo();
@@ -169,6 +208,25 @@ final class plugin_test extends \advanced_testcase {
 
         // The page renews all its tokens in one request, and reuses it for half of the lifetime of the tokens.
         $this->assertStringContainsString('"tokenlifetime":' . plugin::TOKEN_LIFETIME, $this->get_page_amd_js());
+    }
+
+    public function test_render_test_settings_checks(): void {
+        $this->resetAfterTest();
+        $this->set_up_centrifugo();
+        $this->setAdminUser();
+        $this->mock_clock_with_frozen();
+        $plugin = new plugin();
+
+        $html = $plugin->render_test_settings_checks();
+
+        $this->assertStringContainsString('data-region="realtimeplugin_centrifugo-security-check"', $html);
+        $js = $this->get_page_amd_js();
+        $this->assertStringContainsString('realtimeplugin_centrifugo/security_check', $js);
+        // The check subscribes with a token to a new channel, which no page uses.
+        $this->assertMatchesRegularExpression('/"channel":"(securitycheck\w+)"/', $js);
+        preg_match('/"channel":"(securitycheck\w+)"/', $js, $matches);
+        $this->assertStringContainsString(json_encode($plugin->get_subscription_token($matches[1])), $js);
+        $this->assertFalse($plugin->is_subscribed($matches[1]));
     }
 
     /**

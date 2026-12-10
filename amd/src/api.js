@@ -49,11 +49,44 @@ export function sendToServer(component, payload, noFallback = false) {
 }
 
 /**
+ * Subscribe the page to a channel after it has loaded
+ *
+ * The data comes from a web service of the component that owns the channel: it calls
+ * \tool_realtime\channel::register_subscription() and returns the result. When the page was rendered without
+ * the realtime plugin, this loads and starts it.
+ *
+ * @param {Object|null} data the result of register_subscription(), null when the user may not subscribe
+ * @return {Promise<Boolean>} true once the page receives the events of the channel, false when it does not,
+ *     for example after CONNECTION_LOST
+ */
+export async function subscribe(data) {
+    if (!/^realtimeplugin_[a-z][a-z0-9_]*\/realtime$/.test(data?.module ?? '')) {
+        return false;
+    }
+    const plugin = await import(data.module);
+    plugin.init(...data.init);
+    return plugin.subscribe(...data.subscribe);
+}
+
+/**
+ * Stop receiving the events of a channel
+ *
+ * The session keeps the right to subscribe, so the page can subscribe to the channel again with new data from
+ * register_subscription().
+ *
+ * @param {String} hash the hash of the channel, as in the subscription data
+ */
+export function unsubscribe(hash) {
+    delegatedplugin?.unsubscribe?.(hash);
+}
+
+/**
  * Used by realtime plugins to set the currently active implementation.
  *
  * Each method of the plugin is optional:
  * - sendToServer(component, payload) that returns a Promise, otherwise the data is sent by AJAX;
- * - pause() and resume(), otherwise pausing does nothing.
+ * - pause() and resume(), otherwise pausing does nothing;
+ * - unsubscribe(hash), otherwise unsubscribing does nothing.
  *
  * @param {Object} plugin
  */

@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   missed, pausing while the tab is hidden, and a check whether the current user receives events.
 - Centrifugo backend works with the default configuration of the Centrifugo server. It no longer needs
   `allow_subscribe_for_client`.
+- Pages can subscribe to a channel after they have loaded, and unsubscribe from it.
+- The test settings page checks that the Centrifugo server refuses subscriptions without a token and publications
+  from browsers.
 
 ### Fixed
 - PHP polling no longer stops receiving events after a network error, such as dropped wifi or a laptop that slept.
@@ -22,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Centrifugo backend stops sending a channel's events to users a few minutes after their session ends, instead of never.
   This needs `allow_subscribe_for_client` to be off on the Centrifugo server, which 2.1.2 required to be on.
 - Centrifugo backend no longer keeps the user's session alive while a page is open.
+- PHP polling no longer returns events that were stored before the page subscribed to the channel.
 - Privacy API of PHP polling deletes the stored events of a context when all its data is deleted.
 
 ## [2.1.2] - 2026-10-02

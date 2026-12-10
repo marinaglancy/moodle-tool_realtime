@@ -83,6 +83,22 @@ class channel {
     }
 
     /**
+     * Register the channel in the session, so that a page that has already loaded can subscribe to it
+     *
+     * Unlike subscribe(), this adds nothing to the page. Pass the returned data to the page, for example in the
+     * result of a web service, and call subscribe() of tool_realtime/api with it there. The session must be
+     * writable: a web service that is declared with 'readonlysession' loses the registration.
+     *
+     * @return array|null the data for subscribe() of tool_realtime/api, null when the user does not receive events
+     */
+    public function register_subscription(): ?array {
+        if (manager::is_enabled($this->component) && ($plugin = manager::get_plugin())) {
+            return $plugin->register_subscription($this);
+        }
+        return null;
+    }
+
+    /**
      * Notifies all subscribers about an event
      *
      * @param array|null $payload

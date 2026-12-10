@@ -20,7 +20,9 @@
     Test settings page for realtime events.
 
     Example context (json):
-    {}
+    {
+        "subscribed": true
+    }
 }}
 <div id="tool-realtime-test-settings">
     <p class="mb-3">{{#str}}testsettings_desc, tool_realtime{{/str}}</p>
@@ -69,6 +71,16 @@
                     {{#str}}testsettings_resume, tool_realtime{{/str}}
                 </button>
                 <span class="small text-muted mx-1">{{#str}}testsettings_pause_desc, tool_realtime{{/str}}</span>
+            </div>
+            <div class="d-flex flex-wrap align-items-center mb-3">
+                <button type="button" class="btn btn-secondary mx-1{{^subscribed}} d-none{{/subscribed}}" data-action="unsubscribe">
+                    {{#str}}testsettings_unsubscribe, tool_realtime{{/str}}
+                </button>
+                <button type="button" class="btn btn-secondary mx-1{{#subscribed}} d-none{{/subscribed}}" data-action="subscribe">
+                    {{#str}}testsettings_subscribe, tool_realtime{{/str}}
+                </button>
+                <span class="small mx-1" data-region="subscription-status"></span>
+                <span class="small text-muted mx-1">{{#str}}testsettings_subscribe_desc, tool_realtime{{/str}}</span>
             </div>
             <div data-region="receive-results" class="d-none">
                 <table class="table table-sm table-bordered w-auto">

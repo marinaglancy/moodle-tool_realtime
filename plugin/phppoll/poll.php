@@ -47,12 +47,10 @@ $fromid = optional_param('fromid', 0, PARAM_INT);
 $channels = optional_param_array('channels', [], PARAM_RAW);
 
 // Validate requested channels against subscriptions stored in the session.
-$subscribedchannels = $SESSION->realtimephppollchannels ?? [];
-foreach ($channels as $hash) {
-    if (!isset($subscribedchannels[$hash])) {
-        echo json_encode(['error' => 'Invalid channel']);
-        exit;
-    }
+$subscribedchannels = $plugin->get_subscribed_channels($channels);
+if ($subscribedchannels === null) {
+    echo json_encode(['error' => 'Invalid channel']);
+    exit;
 }
 
 // Nothing to wait for if no channels were requested.
@@ -82,7 +80,7 @@ while (true) {
     }
 
     // Collect new events from all channels.
-    if ($events = $plugin->get_all($channels, (int)$fromid)) {
+    if ($events = $plugin->get_all($subscribedchannels, (int)$fromid)) {
         // We have some notifications for this user - return them. The JS will then create a new request.
         echo json_encode(['success' => 1, 'events' => array_values($events)]);
         exit;

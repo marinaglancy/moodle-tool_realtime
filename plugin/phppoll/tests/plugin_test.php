@@ -48,7 +48,7 @@ final class plugin_test extends advanced_testcase {
         $channel = new \tool_realtime\channel($context, 'testcomponent', 'testarea', 7, 'x');
         $plugin->subscribe($channel);
         $plugin->notify($channel, ['a' => 'b']);
-        $results = $plugin->get_all([$channel->get_hash()], 0);
+        $results = $plugin->get_all($plugin->get_subscribed_channels([$channel->get_hash()]), 0);
         $this->assertCount(1, $results);
         $result = (array)reset($results);
         unset($result['id']);
@@ -81,11 +81,116 @@ final class plugin_test extends advanced_testcase {
         $plugin->notify($channel, ['a' => 'b']);
         delete_course($course, false);
 
-        $results = $plugin->get_all([$channel->get_hash()], 0);
+        $results = $plugin->get_all([$channel->get_hash() => 0], 0);
         $this->assertCount(1, $results);
         $result = reset($results);
         $this->assertEquals(['id' => $context->id], $result->context);
         $this->assertEquals(['a' => 'b'], $result->payload);
+    }
+
+    /**
+     * Create a channel in the system context
+     *
+     * @param int $itemid
+     * @return \tool_realtime\channel
+     */
+    protected function create_channel(int $itemid = 7): \tool_realtime\channel {
+        return new \tool_realtime\channel(\context_system::instance(), 'testcomponent', 'testarea', $itemid);
+    }
+
+    public function test_subscribe_remembers_the_last_event_id(): void {
+        global $SESSION;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $plugin = new plugin();
+        $channel = $this->create_channel();
+        $plugin->notify($channel, ['n' => 1]);
+        $lastid = (int)$this->get_last_event_id();
+
+        $plugin->subscribe($channel);
+        $this->assertSame([$channel->get_hash() => $lastid], $SESSION->realtimephppollchannels);
+
+        // Another page subscribes later: the session keeps the lower id, so that the first page gets all its events.
+        $plugin->notify($channel, ['n' => 2]);
+        $plugin->subscribe($channel);
+        $this->assertSame([$channel->get_hash() => $lastid], $SESSION->realtimephppollchannels);
+    }
+
+    public function test_subscribe_session_from_older_version(): void {
+        global $SESSION;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $plugin = new plugin();
+        $channel = $this->create_channel();
+        $plugin->notify($channel, ['n' => 1]);
+        $SESSION->realtimephppollchannels = [$channel->get_hash() => true];
+
+        $plugin->subscribe($channel);
+
+        $this->assertSame([$channel->get_hash() => 0], $SESSION->realtimephppollchannels);
+    }
+
+    public function test_get_subscribed_channels(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $plugin = new plugin();
+        $channel = $this->create_channel();
+        $other = $this->create_channel(8);
+        $plugin->notify($channel, ['n' => 1]);
+        $plugin->subscribe($channel);
+
+        $this->assertSame(
+            [$channel->get_hash() => (int)$this->get_last_event_id()],
+            $plugin->get_subscribed_channels([$channel->get_hash()])
+        );
+        // A channel that no page subscribed to in this session.
+        $this->assertNull($plugin->get_subscribed_channels([$channel->get_hash(), $other->get_hash()]));
+    }
+
+    public function test_get_all_returns_only_events_after_the_subscription(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $plugin = new plugin();
+        $channel = $this->create_channel();
+        $plugin->notify($channel, ['n' => 1]);
+        $plugin->subscribe($channel);
+        $plugin->notify($channel, ['n' => 2]);
+
+        // The page asks for every stored event.
+        $results = $plugin->get_all($plugin->get_subscribed_channels([$channel->get_hash()]), 0);
+
+        $this->assertEquals([['n' => 2]], array_values(array_map(fn($event) => $event->payload, $results)));
+    }
+
+    public function test_get_all_skips_events_older_than_their_lifetime(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $plugin = new plugin();
+        $channel = $this->create_channel();
+        $plugin->notify($channel, ['n' => 1]);
+        $plugin->notify($channel, ['n' => 2]);
+        // The cleanup task has not deleted the first event yet.
+        $DB->set_field(
+            'realtimeplugin_phppoll',
+            'timecreated',
+            time() - plugin::EVENTS_LIFETIME - 1,
+            ['id' => $DB->get_field_sql('SELECT MIN(id) FROM {realtimeplugin_phppoll}')]
+        );
+
+        $results = $plugin->get_all([$channel->get_hash() => 0], 0);
+
+        $this->assertEquals([['n' => 2]], array_values(array_map(fn($event) => $event->payload, $results)));
+    }
+
+    /**
+     * The id of the last stored event
+     *
+     * @return int|null
+     */
+    protected function get_last_event_id(): ?int {
+        global $DB;
+        $id = $DB->get_field_sql('SELECT MAX(id) FROM {realtimeplugin_phppoll}');
+        return $id ? (int)$id : null;
     }
 
     public function test_get_delay_between_checks(): void {

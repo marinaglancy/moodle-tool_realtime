@@ -66,3 +66,6 @@ $string['testsettings_resume'] = 'Resume';
 $string['testsettings_resync'] = 'Events may have been missed. This is a signal for the page to resync (no resync is possible on the test page).';
 $string['testsettings_send_to_server'] = 'Send to server';
 $string['testsettings_status'] = 'Status';
+$string['testsettings_subscribe'] = 'Subscribe';
+$string['testsettings_subscribe_desc'] = 'After unsubscribing, the page receives no test events. Subscribing again works as on a page that subscribes after it has loaded.';
+$string['testsettings_unsubscribe'] = 'Unsubscribe';

@@ -49,25 +49,69 @@ class plugin extends plugin_base {
      * @param channel $channel
      */
     public function subscribe(channel $channel): void {
-        global $PAGE, $SESSION, $DB;
-        if (!$this->can_subscribe()) {
+        global $PAGE;
+        if (!($data = $this->register_subscription($channel))) {
             return;
         }
-        self::init();
+        $this->init();
+        $PAGE->requires->js_call_amd($data['module'], 'subscribe', $data['subscribe']);
+    }
+
+    #[\Override]
+    public function register_subscription(channel $channel): ?array {
+        global $DB;
+        if (!$this->can_subscribe()) {
+            return null;
+        }
         $fromid = (int)$DB->get_field_sql("SELECT max(id) FROM {" . self::TABLENAME . "}");
         $hash = $channel->get_hash();
+        $this->remember_channel($hash, $fromid);
+        return [
+            'module' => 'realtimeplugin_phppoll/realtime',
+            'init' => $this->get_init_arguments(),
+            'subscribe' => [$hash, $fromid],
+        ];
+    }
 
-        // Store the channel hash in the session so poll.php can validate it.
+    /**
+     * Remember in the session that the user receives the events of the channel
+     *
+     * poll.php returns only the events of the channel that were stored after $fromid. When the channel is in the
+     * session already, the lower id is kept, so that a page that subscribed earlier still gets all its events.
+     *
+     * @param string $hash
+     * @param int $fromid the id of the last stored event
+     */
+    protected function remember_channel(string $hash, int $fromid): void {
+        global $SESSION;
         if (!isset($SESSION->realtimephppollchannels)) {
             $SESSION->realtimephppollchannels = [];
         }
-        $SESSION->realtimephppollchannels[$hash] = true;
+        if (array_key_exists($hash, $SESSION->realtimephppollchannels)) {
+            // Version 2.1.2 and older stored true.
+            $known = $SESSION->realtimephppollchannels[$hash];
+            $fromid = min(is_int($known) ? $known : 0, $fromid);
+        }
+        $SESSION->realtimephppollchannels[$hash] = $fromid;
+    }
 
-        $PAGE->requires->js_call_amd(
-            'realtimeplugin_phppoll/realtime',
-            'subscribe',
-            [$hash, $fromid]
-        );
+    /**
+     * The requested channels, with the id after which their events are returned
+     *
+     * @param string[] $hashes
+     * @return array|null hash => event id, or null when a channel is not in the session
+     */
+    public function get_subscribed_channels(array $hashes): ?array {
+        global $SESSION;
+        $subscribed = $SESSION->realtimephppollchannels ?? [];
+        $channels = [];
+        foreach ($hashes as $hash) {
+            if (!array_key_exists($hash, $subscribed)) {
+                return null;
+            }
+            $channels[$hash] = is_int($subscribed[$hash]) ? $subscribed[$hash] : 0;
+        }
+        return $channels;
     }
 
     /**
@@ -80,17 +124,21 @@ class plugin extends plugin_base {
             return;
         }
         self::$initialised = true;
-        $url = new \moodle_url('/admin/tool/realtime/plugin/phppoll/poll.php');
-        $PAGE->requires->js_call_amd(
-            'realtimeplugin_phppoll/realtime',
-            'init',
-            [
-                $url->out(false),
-                $this->get_delay_between_checks(),
-                (int)round($this->get_request_timeout() * 1000),
-                self::EVENTS_LIFETIME * 1000,
-            ]
-        );
+        $PAGE->requires->js_call_amd('realtimeplugin_phppoll/realtime', 'init', $this->get_init_arguments());
+    }
+
+    /**
+     * The arguments of init() in the JS module
+     *
+     * @return array
+     */
+    protected function get_init_arguments(): array {
+        return [
+            (new \moodle_url('/admin/tool/realtime/plugin/phppoll/poll.php'))->out(false),
+            $this->get_delay_between_checks(),
+            (int)round($this->get_request_timeout() * 1000),
+            self::EVENTS_LIFETIME * 1000,
+        ];
     }
 
     /**
@@ -113,22 +161,31 @@ class plugin extends plugin_base {
     /**
      * Get all notifications for a given user
      *
-     * @param array $hashes List of all channel hashes we want to collect events from
+     * Events that are older than EVENTS_LIFETIME are not returned, also when the cleanup task has not deleted them yet.
+     *
+     * @param array $channels hash => id: the channels to collect events from, each with the id after which its
+     *     events are returned, see get_subscribed_channels()
      * @param int $fromid id in the 'realtimeplugin_phppoll' at which we already received events in the previous cycles
      * @return array
      */
-    public function get_all(array $hashes, int $fromid): array {
+    public function get_all(array $channels, int $fromid): array {
         global $DB;
-        if (empty($hashes)) {
+        if (empty($channels)) {
             return [];
         }
 
-        [$sql, $params] = $DB->get_in_or_equal($hashes, SQL_PARAMS_NAMED);
-        $sql .= $fromid ? ' AND id > :fromid' : '';
-        $params['fromid'] = $fromid;
+        $conditions = [];
+        $params = ['fromid' => $fromid, 'mintime' => time() - self::EVENTS_LIFETIME];
+        $i = 0;
+        foreach ($channels as $hash => $afterid) {
+            $conditions[] = "(hash = :hash{$i} AND id > :afterid{$i})";
+            $params["hash{$i}"] = (string)$hash;
+            $params["afterid{$i}"] = (int)$afterid;
+            $i++;
+        }
         $events = $DB->get_records_select(
             self::TABLENAME,
-            "hash $sql",
+            '(' . implode(' OR ', $conditions) . ') AND id > :fromid AND timecreated > :mintime',
             $params,
             'id',
             'id, contextid, component, area, itemid, channeldetails, payload'

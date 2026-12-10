@@ -73,3 +73,31 @@ Feature: Management of real time backend plugins
       | Status      | Complete |
       | Events sent | 1 / 1    |
       | Errors      | 0        |
+
+  Scenario: Receive no events after unsubscribing and receive them again after subscribing
+    Given the following config values are set as admin:
+      | requesttimeout | 1 | realtimeplugin_phppoll |
+    And I log in as "admin"
+    And I navigate to "Plugins > Admin tools > Real time events" in site administration
+    And I click on "Test settings" "link" in the "#realtimeplugins" "css_element"
+    And I click on "Unsubscribe" "button"
+    When I click on "Receive single event" "button"
+    And I wait "2" seconds
+    Then I should see "Sending..." in the "[data-stat='receive-status']" "css_element"
+    And I click on "Subscribe" "button"
+    And I should see "Subscribed" in the "[data-region='subscription-status']" "css_element"
+    And I click on "Receive single event" "button"
+    And I should see "Complete" in the "[data-stat='receive-status']" "css_element"
+
+  Scenario: Subscribe on a page that was loaded without a subscription
+    Given the following config values are set as admin:
+      | requesttimeout | 1 | realtimeplugin_phppoll |
+    And I log in as "admin"
+    And I visit "/admin/tool/realtime/test_settings.php?subscribe=0"
+    And I click on "Receive single event" "button"
+    And I wait "2" seconds
+    And I should see "Sending..." in the "[data-stat='receive-status']" "css_element"
+    When I click on "Subscribe" "button"
+    And I should see "Subscribed" in the "[data-region='subscription-status']" "css_element"
+    And I click on "Receive single event" "button"
+    Then I should see "Complete" in the "[data-stat='receive-status']" "css_element"

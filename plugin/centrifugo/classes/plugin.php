@@ -112,18 +112,25 @@ class plugin extends plugin_base {
      *
      */
     public function init(): void {
-        global $PAGE, $USER, $DB;
+        global $PAGE;
         if (self::$initialised || !$this->can_subscribe()) {
             return;
         }
         self::$initialised = true;
-        $host = $this->get_websocket_url();
-        $token = $this->get_token();
-        $PAGE->requires->js_call_amd(
-            'realtimeplugin_centrifugo/realtime',
-            'init',
-            [['host' => $host, 'token' => $token, 'tokenlifetime' => self::TOKEN_LIFETIME]]
-        );
+        $PAGE->requires->js_call_amd('realtimeplugin_centrifugo/realtime', 'init', $this->get_init_arguments());
+    }
+
+    /**
+     * The arguments of init() in the JS module
+     *
+     * @return array
+     */
+    protected function get_init_arguments(): array {
+        return [[
+            'host' => $this->get_websocket_url(),
+            'token' => $this->get_token(),
+            'tokenlifetime' => self::TOKEN_LIFETIME,
+        ]];
     }
 
     /**
@@ -179,11 +186,20 @@ class plugin extends plugin_base {
 
     #[\Override]
     public function subscribe(channel $channel): void {
-        global $PAGE, $SESSION;
-        if (!$this->can_subscribe()) {
+        global $PAGE;
+        if (!($data = $this->register_subscription($channel))) {
             return;
         }
         $this->init();
+        $PAGE->requires->js_call_amd($data['module'], 'subscribe', $data['subscribe']);
+    }
+
+    #[\Override]
+    public function register_subscription(channel $channel): ?array {
+        global $SESSION;
+        if (!$this->can_subscribe()) {
+            return null;
+        }
         $channelhash = $channel->get_hash();
 
         // Remember the channel in the session, so that the page can renew its subscription token.
@@ -192,11 +208,11 @@ class plugin extends plugin_base {
         }
         $SESSION->realtimecentrifugochannels[$channelhash] = true;
 
-        $PAGE->requires->js_call_amd(
-            'realtimeplugin_centrifugo/realtime',
-            'subscribe',
-            [$channelhash, $channel->get_properties(), $this->get_subscription_token($channelhash)]
-        );
+        return [
+            'module' => 'realtimeplugin_centrifugo/realtime',
+            'init' => $this->get_init_arguments(),
+            'subscribe' => [$channelhash, $channel->get_properties(), $this->get_subscription_token($channelhash)],
+        ];
     }
 
     /**
@@ -229,6 +245,32 @@ class plugin extends plugin_base {
             $USER->id,
             $channelhash,
             \core\di::get(\core\clock::class)->time() + self::TOKEN_LIFETIME
+        );
+    }
+
+    /**
+     * Check on the test settings page that the Centrifugo server refuses what only Moodle may do
+     *
+     * Moodle cannot read the settings of the server, so the page asks the server to subscribe without a token and
+     * to publish. The check uses new channels, so that no page receives what it publishes.
+     *
+     * @return string
+     */
+    #[\Override]
+    public function render_test_settings_checks(): string {
+        global $PAGE;
+        $channel = 'securitycheck' . random_string(20);
+        $PAGE->requires->js_call_amd('realtimeplugin_centrifugo/security_check', 'init', [[
+            'host' => $this->get_websocket_url(),
+            'token' => $this->get_token(),
+            'channel' => $channel,
+            'subscriptiontoken' => $this->get_subscription_token($channel),
+            'otherchannel' => 'securitycheck' . random_string(20),
+        ]]);
+        return \html_writer::div(
+            get_string('securitycheck_running', 'realtimeplugin_centrifugo'),
+            'alert alert-info',
+            ['data-region' => 'realtimeplugin_centrifugo-security-check', 'role' => 'status']
         );
     }
 

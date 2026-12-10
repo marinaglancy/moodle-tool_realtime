@@ -89,6 +89,28 @@ abstract class plugin_base {
     abstract public function subscribe(channel $channel): void;
 
     /**
+     * Register the channel in the session and return what a page that has loaded needs to subscribe to it
+     *
+     * The caller needs a writable session.
+     *
+     * @param channel $channel
+     * @return array|null null when the user does not receive events, or the plugin does not support this, otherwise
+     *     'module': the AMD module of the plugin, 'init' and 'subscribe': the arguments of its init() and subscribe()
+     */
+    public function register_subscription(channel $channel): ?array {
+        return null;
+    }
+
+    /**
+     * Add the checks of the plugin to the test settings page
+     *
+     * @return string HTML to show on the page
+     */
+    public function render_test_settings_checks(): string {
+        return '';
+    }
+
+    /**
      * Notifies all subscribers about an event
      *
      * @param channel $channel

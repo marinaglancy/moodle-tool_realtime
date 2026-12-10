@@ -238,7 +238,7 @@ export function init(pollURLParam, timeout, maxDuration, eventsLifetime) {
         lastSuccess = Date.now();
     }
     pollURL = pollURLParam;
-    setImplementation({pause, resume});
+    setImplementation({pause, resume, unsubscribe});
 }
 
 /**
@@ -249,11 +249,30 @@ export function init(pollURLParam, timeout, maxDuration, eventsLifetime) {
  *
  * @param {String} hash
  * @param {Number} fromId the last event id when the channel was subscribed
+ * @return {Boolean} false after CONNECTION_LOST
  */
 export function subscribe(hash, fromId) {
+    if (stopped) {
+        return false;
+    }
     if (params.fromid === undefined || fromId < params.fromid) {
         params.fromid = fromId;
     }
-    channels.push({hash});
+    if (!channels.some((channel) => channel.hash === hash)) {
+        channels.push({hash});
+    }
+    restartPoll();
+    return true;
+}
+
+/**
+ * Stop polling for the events of a channel, called through tool_realtime/api
+ *
+ * Without channels, the page stops polling until the next subscription.
+ *
+ * @param {String} hash
+ */
+function unsubscribe(hash) {
+    channels = channels.filter((channel) => channel.hash !== hash);
     restartPoll();
 }

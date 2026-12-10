@@ -35,6 +35,13 @@ $functions = [
         'type' => 'write',
         'ajax' => true,
     ],
+
+    'tool_realtime_subscribe_test_channel' => [
+        'classname' => tool_realtime\external\subscribe_test_channel::class,
+        'description' => 'Subscribe the test settings page to the test channel after the page has loaded',
+        'type' => 'write',
+        'ajax' => true,
+    ],
 ];
 
 $services = [

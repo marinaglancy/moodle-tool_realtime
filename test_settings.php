@@ -25,6 +25,9 @@
 require_once(__DIR__ . '/../../../config.php');
 require_once($CFG->libdir . '/adminlib.php');
 
+// Without a subscription when the page loads, the page can test subscribing after it has loaded.
+$subscribe = optional_param('subscribe', 1, PARAM_BOOL);
+
 admin_externalpage_setup('tool_realtime_testsettings');
 
 $pluginname = \tool_realtime\manager::get_enabled_plugin_name();
@@ -64,12 +67,16 @@ if ($settingsurl) {
     ));
 }
 
+echo $plugin->render_test_settings_checks();
+
 // Subscribe to the test channel.
 $context = context_system::instance();
 $channel = new \tool_realtime\channel($context, 'tool_realtime', 'test', 0);
-$channel->subscribe();
+if ($subscribe) {
+    $channel->subscribe();
+}
 
-$PAGE->requires->js_call_amd('tool_realtime/test_settings', 'init');
+$PAGE->requires->js_call_amd('tool_realtime/test_settings', 'init', [$channel->get_hash()]);
 
-echo $OUTPUT->render_from_template('tool_realtime/test_settings', []);
+echo $OUTPUT->render_from_template('tool_realtime/test_settings', ['subscribed' => (bool)$subscribe]);
 echo $OUTPUT->footer();
