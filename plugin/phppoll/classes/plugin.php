@@ -98,18 +98,23 @@ class plugin extends plugin_base {
     /**
      * The requested channels, with the id after which their events are returned
      *
+     * The page sends for each channel the id of the last event that it has. Events that were stored before the first
+     * subscription to the channel in the session are never returned.
+     *
      * @param string[] $hashes
+     * @param int[] $fromids for each channel, with the same key, the id of the last event that the page has
      * @return array|null hash => event id, or null when a channel is not in the session
      */
-    public function get_subscribed_channels(array $hashes): ?array {
+    public function get_subscribed_channels(array $hashes, array $fromids): ?array {
         global $SESSION;
         $subscribed = $SESSION->realtimephppollchannels ?? [];
         $channels = [];
-        foreach ($hashes as $hash) {
+        foreach ($hashes as $key => $hash) {
             if (!array_key_exists($hash, $subscribed)) {
                 return null;
             }
-            $channels[$hash] = is_int($subscribed[$hash]) ? $subscribed[$hash] : 0;
+            $sessionid = is_int($subscribed[$hash]) ? $subscribed[$hash] : 0;
+            $channels[$hash] = max($sessionid, (int)($fromids[$key] ?? 0));
         }
         return $channels;
     }
@@ -165,17 +170,16 @@ class plugin extends plugin_base {
      *
      * @param array $channels hash => id: the channels to collect events from, each with the id after which its
      *     events are returned, see get_subscribed_channels()
-     * @param int $fromid id in the 'realtimeplugin_phppoll' at which we already received events in the previous cycles
      * @return array
      */
-    public function get_all(array $channels, int $fromid): array {
+    public function get_all(array $channels): array {
         global $DB;
         if (empty($channels)) {
             return [];
         }
 
         $conditions = [];
-        $params = ['fromid' => $fromid, 'mintime' => time() - self::EVENTS_LIFETIME];
+        $params = ['mintime' => time() - self::EVENTS_LIFETIME];
         $i = 0;
         foreach ($channels as $hash => $afterid) {
             $conditions[] = "(hash = :hash{$i} AND id > :afterid{$i})";
@@ -185,10 +189,10 @@ class plugin extends plugin_base {
         }
         $events = $DB->get_records_select(
             self::TABLENAME,
-            '(' . implode(' OR ', $conditions) . ') AND id > :fromid AND timecreated > :mintime',
+            '(' . implode(' OR ', $conditions) . ') AND timecreated > :mintime',
             $params,
             'id',
-            'id, contextid, component, area, itemid, channeldetails, payload'
+            'id, hash, contextid, component, area, itemid, channeldetails, payload'
         );
 
         array_walk($events, function (&$item) {

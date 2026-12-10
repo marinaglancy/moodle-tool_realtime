@@ -41,13 +41,18 @@ if (!$plugin->can_subscribe()) {
     throw new \require_login_exception('');
 }
 
-// Last event id seen.
-$fromid = optional_param('fromid', 0, PARAM_INT);
 // List of all channels user wants to receive updates from.
 $channels = optional_param_array('channels', [], PARAM_RAW);
+// For each channel, the id of the last event that the page has.
+$fromids = optional_param_array('fromids', [], PARAM_INT);
+if (!$fromids) {
+    // Pages that were loaded before version 2026121000 send one id for all channels.
+    $fromid = optional_param('fromid', 0, PARAM_INT);
+    $fromids = array_map(fn() => $fromid, $channels);
+}
 
 // Validate requested channels against subscriptions stored in the session.
-$subscribedchannels = $plugin->get_subscribed_channels($channels);
+$subscribedchannels = $plugin->get_subscribed_channels($channels, $fromids);
 if ($subscribedchannels === null) {
     echo json_encode(['error' => 'Invalid channel']);
     exit;
@@ -80,7 +85,7 @@ while (true) {
     }
 
     // Collect new events from all channels.
-    if ($events = $plugin->get_all($subscribedchannels, (int)$fromid)) {
+    if ($events = $plugin->get_all($subscribedchannels)) {
         // We have some notifications for this user - return them. The JS will then create a new request.
         echo json_encode(['success' => 1, 'events' => array_values($events)]);
         exit;

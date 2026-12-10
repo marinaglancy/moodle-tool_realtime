@@ -268,8 +268,8 @@ class plugin extends plugin_base {
             'otherchannel' => 'securitycheck' . random_string(20),
         ]]);
         return \html_writer::div(
-            get_string('securitycheck_running', 'realtimeplugin_centrifugo'),
-            'alert alert-info',
+            '',
+            'alert alert-warning d-none',
             ['data-region' => 'realtimeplugin_centrifugo-security-check', 'role' => 'status']
         );
     }

@@ -86,6 +86,9 @@ Feature: Management of real time backend plugins
     Then I should see "Sending..." in the "[data-stat='receive-status']" "css_element"
     And I click on "Subscribe" "button"
     And I should see "Subscribed" in the "[data-region='subscription-status']" "css_element"
+    # The event that was sent while the page was unsubscribed does not arrive.
+    And I wait "2" seconds
+    And I should see "Sending..." in the "[data-stat='receive-status']" "css_element"
     And I click on "Receive single event" "button"
     And I should see "Complete" in the "[data-stat='receive-status']" "css_element"
 

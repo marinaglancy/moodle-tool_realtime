@@ -57,7 +57,8 @@ export function sendToServer(component, payload, noFallback = false) {
  *
  * @param {Object|null} data the result of register_subscription(), null when the user may not subscribe
  * @return {Promise<Boolean>} true once the page receives the events of the channel, false when it does not,
- *     for example after CONNECTION_LOST
+ *     for example after CONNECTION_LOST, or when the server did not answer in time; the page then may still receive
+ *     them later
  */
 export async function subscribe(data) {
     if (!/^realtimeplugin_[a-z][a-z0-9_]*\/realtime$/.test(data?.module ?? '')) {

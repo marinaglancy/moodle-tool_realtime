@@ -48,11 +48,12 @@ final class plugin_test extends advanced_testcase {
         $channel = new \tool_realtime\channel($context, 'testcomponent', 'testarea', 7, 'x');
         $plugin->subscribe($channel);
         $plugin->notify($channel, ['a' => 'b']);
-        $results = $plugin->get_all($plugin->get_subscribed_channels([$channel->get_hash()]), 0);
+        $results = $plugin->get_all($plugin->get_subscribed_channels([$channel->get_hash()], [0]));
         $this->assertCount(1, $results);
         $result = (array)reset($results);
         unset($result['id']);
         $this->assertEquals([
+            'hash' => $channel->get_hash(),
             'component' => 'testcomponent',
             'area' => 'testarea',
             'itemid' => 7,
@@ -69,7 +70,7 @@ final class plugin_test extends advanced_testcase {
     public function test_get_all_no_channels(): void {
         $this->resetAfterTest();
         $plugin = new plugin();
-        $this->assertSame([], $plugin->get_all([], 0));
+        $this->assertSame([], $plugin->get_all([]));
     }
 
     public function test_get_all_deleted_context(): void {
@@ -81,7 +82,7 @@ final class plugin_test extends advanced_testcase {
         $plugin->notify($channel, ['a' => 'b']);
         delete_course($course, false);
 
-        $results = $plugin->get_all([$channel->get_hash() => 0], 0);
+        $results = $plugin->get_all([$channel->get_hash() => 0]);
         $this->assertCount(1, $results);
         $result = reset($results);
         $this->assertEquals(['id' => $context->id], $result->context);
@@ -139,12 +140,20 @@ final class plugin_test extends advanced_testcase {
         $plugin->notify($channel, ['n' => 1]);
         $plugin->subscribe($channel);
 
+        $subscribedid = (int)$this->get_last_event_id();
+
+        // A page that has received later events of the channel polls from the last of them.
         $this->assertSame(
-            [$channel->get_hash() => (int)$this->get_last_event_id()],
-            $plugin->get_subscribed_channels([$channel->get_hash()])
+            [$channel->get_hash() => $subscribedid + 5],
+            $plugin->get_subscribed_channels([$channel->get_hash()], [$subscribedid + 5])
+        );
+        // A page never gets the events that were stored before the first subscription in the session.
+        $this->assertSame(
+            [$channel->get_hash() => $subscribedid],
+            $plugin->get_subscribed_channels([$channel->get_hash()], [0])
         );
         // A channel that no page subscribed to in this session.
-        $this->assertNull($plugin->get_subscribed_channels([$channel->get_hash(), $other->get_hash()]));
+        $this->assertNull($plugin->get_subscribed_channels([$channel->get_hash(), $other->get_hash()], [0, 0]));
     }
 
     public function test_get_all_returns_only_events_after_the_subscription(): void {
@@ -157,7 +166,7 @@ final class plugin_test extends advanced_testcase {
         $plugin->notify($channel, ['n' => 2]);
 
         // The page asks for every stored event.
-        $results = $plugin->get_all($plugin->get_subscribed_channels([$channel->get_hash()]), 0);
+        $results = $plugin->get_all($plugin->get_subscribed_channels([$channel->get_hash()], [0]));
 
         $this->assertEquals([['n' => 2]], array_values(array_map(fn($event) => $event->payload, $results)));
     }
@@ -177,7 +186,7 @@ final class plugin_test extends advanced_testcase {
             ['id' => $DB->get_field_sql('SELECT MIN(id) FROM {realtimeplugin_phppoll}')]
         );
 
-        $results = $plugin->get_all([$channel->get_hash() => 0], 0);
+        $results = $plugin->get_all([$channel->get_hash() => 0]);
 
         $this->assertEquals([['n' => 2]], array_values(array_map(fn($event) => $event->payload, $results)));
     }

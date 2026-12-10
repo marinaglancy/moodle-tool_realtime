@@ -37,6 +37,7 @@ const REQUEST_TIMEOUT_MARGIN = 10000;
 const RESYNC_MARGIN = 30000;
 
 var params;
+/** @var {Array} The channels of the page, each with its hash and the id of the last event that the page has */
 var channels = [];
 var requestscounter = [];
 var pollURL;
@@ -130,11 +131,13 @@ function onLoad() {
     lastSuccess = Date.now();
 
     // Process results - trigger all necessary Javascript/jQuery events.
-    var events = json.events;
-    for (var i in events) {
-        PubSub.publish(RealTimeEvents.EVENT, events[i]);
-        // Remember the last id.
-        params.fromid = events[i].id;
+    for (const event of json.events) {
+        const channel = channels.find((item) => item.hash === event.hash);
+        if (channel) {
+            channel.fromid = Math.max(channel.fromid, event.id);
+        }
+        delete event.hash;
+        PubSub.publish(RealTimeEvents.EVENT, event);
     }
     schedulePoll();
 }
@@ -206,10 +209,8 @@ function poll() {
     // An aborted request is not polled again: the code that aborts it schedules the next poll.
     ajax.onabort = null;
 
-    let query = 'fromid=' + encodeURIComponent(params.fromid);
-    for (let i = 0; i < channels.length; i++) {
-        query += `&channels[${i}]=` + encodeURIComponent(channels[i].hash);
-    }
+    const query = channels.map((channel, i) => `channels[${i}]=` + encodeURIComponent(channel.hash) +
+        `&fromids[${i}]=` + encodeURIComponent(channel.fromid)).join('&');
 
     ajax.open('POST', pollURL, true);
     ajax.timeout = params.maxduration + params.timeout + REQUEST_TIMEOUT_MARGIN;
@@ -244,8 +245,7 @@ export function init(pollURLParam, timeout, maxDuration, eventsLifetime) {
 /**
  * Subscribe to events
  *
- * With several channels on one page, the lowest fromId is kept. A higher one would skip the events of
- * the other channels that were stored between the two subscriptions.
+ * Each channel is polled from its own last event, starting with the last event at its subscription.
  *
  * @param {String} hash
  * @param {Number} fromId the last event id when the channel was subscribed
@@ -255,11 +255,12 @@ export function subscribe(hash, fromId) {
     if (stopped) {
         return false;
     }
-    if (params.fromid === undefined || fromId < params.fromid) {
-        params.fromid = fromId;
+    if (!channels.length) {
+        // The page did not poll while it had no channels, so it did not miss events.
+        lastSuccess = Date.now();
     }
     if (!channels.some((channel) => channel.hash === hash)) {
-        channels.push({hash});
+        channels.push({hash, fromid: fromId});
     }
     restartPoll();
     return true;

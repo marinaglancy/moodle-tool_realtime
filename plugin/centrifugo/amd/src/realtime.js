@@ -27,6 +27,9 @@ import * as Ajax from 'core/ajax';
 import {setImplementation} from 'tool_realtime/api';
 import {Centrifuge, SubscriptionState, UnauthorizedError, disconnectedCodes, unsubscribedCodes} from './centrifuge-lazy';
 
+/** @var {Number} How long subscribe() waits for a subscription to start while the page is not paused, in ms */
+const SUBSCRIBE_TIMEOUT = 10000;
+
 let params;
 let centrifuge;
 /** @var {Boolean} mayHaveMissedEvents the page may have missed events before the next connection */
@@ -35,6 +38,8 @@ let mayHaveMissedEvents = false;
 let resyncPending = false;
 let connectionLost = false;
 let paused = false;
+/** @var {Number} When the page was last resumed */
+let resumedAt = 0;
 /** @var {Set<String>} channels the hashes of the channels that the page receives events from */
 const channels = new Set();
 /**
@@ -121,6 +126,7 @@ function resume() {
         return;
     }
     paused = false;
+    resumedAt = Date.now();
     if (!connectionLost) {
         centrifuge.connect();
     }
@@ -198,16 +204,29 @@ const getSubscriptionToken = async(ctx) => {
 /**
  * Wait until a subscription has started
  *
- * During a pause, the subscription starts after resume().
+ * During a pause, the subscription starts after resume(). When it has not started SUBSCRIBE_TIMEOUT after
+ * subscribe() or resume(), for example because the server does not answer, the result is false. The subscription
+ * keeps trying, and the page receives its events once it has started.
  *
  * @param {Object} sub
- * @returns {Promise<Boolean>} true once subscribed, false when the subscription or the connection ended
+ * @returns {Promise<Boolean>} true once subscribed, false when the subscription or the connection ended, or on timeout
  */
 const started = (sub) => new Promise((resolve) => {
+    let timer = null;
     const done = (result) => {
+        clearTimeout(timer);
         waiting.delete(done);
         resolve(result);
     };
+    const expire = () => {
+        const wait = paused ? SUBSCRIBE_TIMEOUT : resumedAt + SUBSCRIBE_TIMEOUT - Date.now();
+        if (wait > 0) {
+            timer = setTimeout(expire, wait);
+        } else {
+            done(false);
+        }
+    };
+    timer = setTimeout(expire, SUBSCRIBE_TIMEOUT);
     waiting.add(done);
     sub.ready().then(() => done(true), () => done(false));
 });
