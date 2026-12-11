@@ -34,6 +34,7 @@ $string['configintro'] = 'This plugin enables real-time communication via WebSoc
 
 The easiest way to set up your own Centrifugo hosting is to use the <a href="{$a->railwayurl}" target="_blank">Railway template</a>. All secrets will be randomly generated. After deploying, copy the deployed URL and other variables into the settings below.<br><br>
 Step-by-step deployment instructions are available at <a href="https://lmscloud.io/plugins/tool_realtime/" target="_blank">lmscloud.io/plugins/tool_realtime</a>.';
+$string['connectfailed'] = 'The browser could not connect to the Centrifugo server at {$a}.';
 $string['errorrecentfailure'] = 'A request to the Centrifugo server failed less than {$a} seconds ago. The event was not sent.';
 $string['host'] = 'Host';
 $string['host_desc'] = "Host and port of Centrifugo, example: `abcdef.com:8000`
@@ -48,8 +49,7 @@ $string['pluginname'] = 'Centrifugo';
 $string['privacy:metadata:centrifugo'] = 'The Centrifugo plugin does not store any personal data in Moodle. It sends data to the external Centrifugo server, which delivers real-time events to the users\' browsers. Depending on its configuration, the Centrifugo server may keep recent events for some time.';
 $string['privacy:metadata:centrifugo:payload'] = 'The data of the real-time events. It is sent to all users subscribed to the channel. The content depends on the plugin that sends the event and may include personal data.';
 $string['privacy:metadata:centrifugo:userid'] = 'The ID of the user. It is included in the tokens that the user\'s browser uses to connect to the Centrifugo server and subscribe to channels.';
-$string['securitycheck_failed'] = 'Could not check whether the Centrifugo server refuses subscriptions without a token and publications from browsers, because the server did not answer.';
-$string['securitycheck_warning'] = 'The Centrifugo server lets browsers subscribe to channels without a token or publish to channels. A user could receive the events of other users or send fake events to them. Set these options to false in the configuration of the Centrifugo server: {$a}';
+$string['securitycheck_warning'] = 'The Centrifugo server lets browsers subscribe to channels without a token or publish to channels. A user could receive the events of other users or send fake events to them. Set these options to false in the configuration of the Centrifugo server: {$a->options}. <a href="{$a->url}" target="_blank">Read what changed and how to fix it</a>.';
 $string['tokensecret'] = 'Token HMAC secret';
 $string['tokensecret_desc'] = 'HMAC secret key used to sign JWT connection and subscription tokens for WebSocket authentication. Corresponds to `token_hmac_secret_key` in Centrifugo server configuration. Railway template variable: `CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY`.';
 $string['usessl'] = 'Use SSL';

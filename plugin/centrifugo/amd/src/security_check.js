@@ -31,6 +31,8 @@ import {Centrifuge} from './centrifuge-lazy';
 const TIMEOUT = 5000;
 /** @var {Number} The error code of Centrifugo when it refuses a request */
 const PERMISSION_DENIED = 103;
+/** @var {String} The page that explains the warning and how to fix it */
+const TROUBLESHOOTING_URL = 'https://lmscloud.io/plugins/tool_realtime/troubleshooting';
 
 /**
  * Whether the server accepted a request
@@ -76,8 +78,8 @@ const subscribed = (sub) => new Promise((resolve, reject) => {
 /**
  * List the options of the server that let a browser subscribe without a token or publish
  *
- * Only a refusal of the server counts as a refusal. A request that the server did not answer leaves the check
- * incomplete.
+ * Only a refusal of the server counts as a refusal. An option whose request the server did not answer is not
+ * listed.
  *
  * @param {Object} params
  * @param {String} params.host the URL of the websocket
@@ -85,12 +87,11 @@ const subscribed = (sub) => new Promise((resolve, reject) => {
  * @param {String} params.channel a new channel that the user may subscribe to
  * @param {String} params.subscriptiontoken the subscription token for this channel
  * @param {String} params.otherchannel a new channel without a subscription token
- * @returns {Promise<Object>} the options that let a request through, and whether every request was answered
+ * @returns {Promise<String[]|null>} the options that let a request through, null when the browser could not connect
  */
 export const check = async(params) => {
     const client = new Centrifuge(params.host, {token: params.token, timeout: TIMEOUT});
     const options = [];
-    let complete = true;
     /**
      * Send a request, and record the option when the server accepts it
      *
@@ -105,7 +106,6 @@ export const check = async(params) => {
             }
             return true;
         } catch {
-            complete = false;
             return false;
         }
     };
@@ -114,16 +114,13 @@ export const check = async(params) => {
         await client.ready(TIMEOUT);
     } catch {
         client.disconnect();
-        return {options, complete: false};
+        return null;
     }
     const answered = await step('allow_publish_for_client', () => accepted(client.publish(params.otherchannel, {})));
     await step('allow_subscribe_for_client', () => subscribed(client.newSubscription(params.otherchannel)));
-    if (!answered) {
-        // Without the answer to the first request, a publication by a subscriber does not tell which option let it
-        // through.
-        complete = false;
-    } else if (!options.includes('allow_publish_for_client')) {
-        // A subscriber may publish only on the channel that it subscribed to.
+    // A subscriber may publish only on the channel that it subscribed to. Without the answer to the first request,
+    // a publication by a subscriber does not tell which option let it through.
+    if (answered && !options.includes('allow_publish_for_client')) {
         await step('allow_publish_for_subscriber', async() => {
             const sub = client.newSubscription(params.channel, {token: params.subscriptiontoken});
             if (!await subscribed(sub)) {
@@ -133,26 +130,27 @@ export const check = async(params) => {
         });
     }
     client.disconnect();
-    return {options, complete};
+    return options;
 };
 
 /**
- * Run the check and show a warning when the server lets browsers do what only Moodle may do, or when the check
- * could not finish
+ * Run the check and show a warning when the browser could not connect to the server, or when the server lets
+ * browsers do what only Moodle may do
  *
  * @param {Object} params see check()
  */
 export const init = async(params) => {
-    const {options, complete} = await check(params);
+    const options = await check(params);
     let message;
-    if (options.length) {
-        message = await getString('securitycheck_warning', 'realtimeplugin_centrifugo', options.join(', '));
-    } else if (!complete) {
-        message = await getString('securitycheck_failed', 'realtimeplugin_centrifugo');
+    if (options === null) {
+        message = await getString('connectfailed', 'realtimeplugin_centrifugo', params.host);
+    } else if (options.length) {
+        message = await getString('securitycheck_warning', 'realtimeplugin_centrifugo',
+            {options: options.join(', '), url: TROUBLESHOOTING_URL});
     } else {
         return;
     }
     const region = document.querySelector('[data-region="realtimeplugin_centrifugo-security-check"]');
-    region.textContent = message;
+    region.innerHTML = message;
     region.classList.remove('d-none');
 };

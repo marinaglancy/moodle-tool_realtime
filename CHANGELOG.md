@@ -13,8 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Centrifugo backend works with the default configuration of the Centrifugo server. It no longer needs
   `allow_subscribe_for_client`.
 - Pages can subscribe to a channel after they have loaded, and unsubscribe from it.
-- The test settings page checks that the Centrifugo server refuses subscriptions without a token and publications
-  from browsers.
+- The test settings page checks that the browser can connect to the Centrifugo server, and that the server refuses
+  subscriptions without a token and publications from browsers.
 
 ### Fixed
 - PHP polling no longer stops receiving events after a network error, such as dropped wifi or a laptop that slept.
