@@ -36,3 +36,11 @@ Feature: Import Centrifugo settings from configuration
     And I press "Save changes"
     Then the field "HTTP API key" matches value "env-http-api-key"
     And the field "Token HMAC secret" matches value "env-hmac-secret-key"
+
+  Scenario: The settings link to the test page while Centrifugo is enabled
+    Then "Test settings" "link" should exist in the "region-main" "region"
+    And the following config values are set as admin:
+      | name    | value   | plugin        |
+      | enabled | phppoll | tool_realtime |
+    And I reload the page
+    And "Test settings" "link" should not exist in the "region-main" "region"

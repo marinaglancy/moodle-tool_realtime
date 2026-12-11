@@ -36,6 +36,14 @@ if ($hassiteconfig) {
                 'id' => 'realtimeplugin_centrifugo_importbtn',
             ]
         );
+        // The test page tests the enabled plugin.
+        if (\tool_realtime\manager::get_enabled_plugin_name() === 'centrifugo') {
+            $importbtn .= ' ' . html_writer::link(
+                new moodle_url('/admin/tool/realtime/test_settings.php'),
+                get_string('testsettings', 'tool_realtime'),
+                ['class' => 'btn btn-secondary mt-3']
+            );
+        }
         $settings->add(new admin_setting_heading(
             'realtimeplugin_centrifugo/intro',
             '',

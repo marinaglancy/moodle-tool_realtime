@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pages can subscribe to a channel after they have loaded, and unsubscribe from it.
 - The test settings page checks that the browser can connect to the Centrifugo server, and that the server refuses
   subscriptions without a token and publications from browsers.
+- Centrifugo settings page links to the test settings page.
 
 ### Fixed
 - PHP polling no longer stops receiving events after a network error, such as dropped wifi or a laptop that slept.
