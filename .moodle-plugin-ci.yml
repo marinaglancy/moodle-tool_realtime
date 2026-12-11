@@ -1,3 +1,0 @@
-filter:
-  notPaths:
-    - plugin/centrifugo/vendor
